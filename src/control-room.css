@@ -1143,3 +1143,14 @@
 .present-wallet-redeem label { font-size: .85rem; opacity: .8; }
 .present-wallet-redeem input { flex: 1 1 12rem; min-width: 0; padding: .45rem .6rem; border-radius: .5rem; border: 1px solid hsl(var(--border, 220 13% 30%)); background: transparent; font-family: ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase; }
 .present-wallet-ok { color: #16a34a; font-size: .9rem; }
+
+/* Guest PIN access */
+.guest-access { display: grid; gap: .4rem; margin: .5rem 0 1rem; }
+.guest-access-toggle { display: flex; gap: .5rem; align-items: center; font-weight: 600; }
+.guest-access-pin { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+.guest-access-pin strong { font-family: ui-monospace, monospace; font-size: 1.4rem; letter-spacing: .25em; }
+.guest-access-pin small { flex-basis: 100%; }
+.join-room { gap: .75rem; }
+.join-pin-form { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; justify-content: center; }
+.join-pin-form label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.join-pin-form input { width: 9rem; padding: .55rem .7rem; border-radius: .5rem; border: 1px solid hsl(var(--border, 220 13% 30%)); background: transparent; color: inherit; text-align: center; font-family: ui-monospace, monospace; font-size: 1.4rem; letter-spacing: .3em; }

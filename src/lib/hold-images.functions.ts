@@ -1,17 +1,22 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 const TYPES = { "image/png": "png", "image/jpeg": "jpeg", "image/webp": "webp" } as const;
 
 /** Uploads a break-slide image with server privileges and returns a time-limited signed URL. The bucket has no client policies. */
 export const uploadHoldImage = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator(z.object({
     roomId: z.string().uuid(),
     slide: z.enum(["wait", "title", "technical"]),
     type: z.enum(["image/png", "image/jpeg", "image/webp"]),
     data: z.string().min(1).max(7_000_000),
   }))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    // Only the room owner may upload, so the server-privileged bucket cannot be filled by anyone else.
+    const owned = await context.supabase.from("rooms").select("id").eq("id", data.roomId).eq("owner_id", context.userId).maybeSingle();
+    if (owned.error || !owned.data) throw new Error("เฉพาะเจ้าของห้องเท่านั้นที่อัปโหลดภาพพักจอได้");
     const bytes = Uint8Array.from(atob(data.data), (c) => c.charCodeAt(0));
     if (bytes.byteLength > 5 * 1024 * 1024) throw new Error("ไฟล์ใหญ่เกิน 5 MB");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
