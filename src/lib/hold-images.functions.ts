@@ -1,6 +1,10 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { SOURCES } from "@/lib/sources";
+
+/** Break slides, plus each deck id for that deck's own standby image. */
+const SLIDES = ["wait", "title", "technical", ...SOURCES.map((s) => s.id)] as [string, ...string[]];
 
 const TYPES = { "image/png": "png", "image/jpeg": "jpeg", "image/webp": "webp" } as const;
 
@@ -9,7 +13,7 @@ export const uploadHoldImage = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(z.object({
     roomId: z.string().uuid(),
-    slide: z.enum(["wait", "title", "technical"]),
+    slide: z.enum(SLIDES),
     type: z.enum(["image/png", "image/jpeg", "image/webp"]),
     data: z.string().min(1).max(7_000_000),
   }))

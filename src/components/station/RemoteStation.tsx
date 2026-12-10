@@ -23,7 +23,7 @@ import {
 import { CroppedVideo } from "@/components/stage/CroppedVideo";
 import { roomInviteUrl } from "@/lib/room-links";
 import { MicStation } from "./MicStation";
-import { sourceInfo, type SourceId } from "@/lib/sources";
+import { deckLabel, type SourceId } from "@/lib/sources";
 
 export function RemoteStation({ roomId, role }: { roomId: string; role: SourceId }) {
   const [stream, setStream] = useState<MediaStream | null>(null);
@@ -198,7 +198,7 @@ export function RemoteStation({ roomId, role }: { roomId: string; role: SourceId
         <div className="sender-heading">
           <div>
             <div className="sender-eyebrow">
-              <FileVideo2 size={16} /> จอ {sourceInfo(role).letter}
+              <FileVideo2 size={16} /> {deckLabel(role)}
             </div>
             <h1>แชร์ภาพเข้าห้อง</h1>
           </div>
@@ -366,7 +366,7 @@ export function RemoteStation({ roomId, role }: { roomId: string; role: SourceId
         </details>
       </div>
       <footer className="relay-station-footer">
-        <span>จอ {sourceInfo(role).letter}</span>
+        <span>{deckLabel(role)}</span>
         <span>LIVE RELAY</span>
       </footer>
     </main>

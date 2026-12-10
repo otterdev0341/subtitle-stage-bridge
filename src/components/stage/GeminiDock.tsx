@@ -453,6 +453,7 @@ export function GeminiDock({
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
   }, [swap, active, ready]);
+  const glossaryTerms = glossary.split("\n").filter((l) => l.trim()).length;
   return (
     <section className="control-gemini" aria-label="แปลสด">
       <div className="control-lang-row">
@@ -497,34 +498,6 @@ export function GeminiDock({
           </select>
         </label>
       </div>
-      <label>
-        คำศัพท์เฉพาะ (บรรทัดละคำ รูปแบบ คำ = คำแปล)
-        <textarea
-          disabled={live || !ready}
-          value={glossary}
-          maxLength={8000}
-          onChange={(e) => setGlossary(e.target.value)}
-          onBlur={() => glossary !== settings.glossary && onSettings({ ...settings, glossary })}
-          placeholder={"บอทน้อย = Botnoi\nสมชาย ใจดี = Somchai Jaidee"}
-        />
-      </label>
-      <label className="control-gemini-mode">
-        <input
-          type="checkbox"
-          disabled={live || !ready}
-          checked={mode === "classic"}
-          onChange={(e) => {
-            const next: TranslateMode = e.target.checked ? "classic" : "fast";
-            setMode(next);
-            try {
-              localStorage.setItem(MODE_KEY, next);
-            } catch {
-              // Not remembered; the choice still applies to this run.
-            }
-          }}
-        />
-        ใช้โหมดแปลแบบเดิม (โมเดลเสียงแปลทั้งประโยค ช้ากว่า) แทนการถอดเสียงสด + แปลทีละวลี
-      </label>
       {roomId && (
         <div className="control-mic-source">
           <label>
@@ -571,6 +544,43 @@ export function GeminiDock({
                   : "ยังไม่เริ่ม"}
         </span>
       </div>
+      <details className="control-gemini-more">
+        <summary>
+          ตั้งค่าเพิ่มเติม
+          <span className="control-muted">
+            {glossaryTerms > 0 ? ` · คำศัพท์เฉพาะ ${glossaryTerms} คำ` : " · คำศัพท์เฉพาะ"}
+            {mode === "classic" ? " · โหมดแปลแบบเดิม" : ""}
+          </span>
+        </summary>
+        <label>
+          คำศัพท์เฉพาะ (บรรทัดละคำ รูปแบบ คำ = คำแปล)
+          <textarea
+            disabled={live || !ready}
+            value={glossary}
+            maxLength={8000}
+            onChange={(e) => setGlossary(e.target.value)}
+            onBlur={() => glossary !== settings.glossary && onSettings({ ...settings, glossary })}
+            placeholder={"บอทน้อย = Botnoi\nสมชาย ใจดี = Somchai Jaidee"}
+          />
+        </label>
+        <label className="control-gemini-mode">
+          <input
+            type="checkbox"
+            disabled={live || !ready}
+            checked={mode === "classic"}
+            onChange={(e) => {
+              const next: TranslateMode = e.target.checked ? "classic" : "fast";
+              setMode(next);
+              try {
+                localStorage.setItem(MODE_KEY, next);
+              } catch {
+                // Not remembered; the choice still applies to this run.
+              }
+            }}
+          />
+          ใช้โหมดแปลแบบเดิม (โมเดลเสียงแปลทั้งประโยค ช้ากว่า) แทนการถอดเสียงสด + แปลทีละวลี
+        </label>
+      </details>
       {error && (
         <p className="control-error" role="status">
           {error}
