@@ -117,3 +117,81 @@ export class ClauseCommitter {
     return text ? [{ text, waitedMs, endsSentence: ends }] : [];
   }
 }
+
+const UNSPACED_SCRIPT = /[฀-๿຀-໿က-႟ក-៿぀-ヿ㐀-鿿]/;
+
+function commonPrefix(a: string, b: string): number {
+  let i = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  return i;
+}
+
+/**
+ * Turns a live transcription stream (interim hypotheses that may still change, then a final
+ * text per segment) into append-only text for the ClauseCommitter, so translation can start
+ * while the speaker is still talking.
+ *
+ * Interim text is used only up to its last word boundary (the word being spoken may still
+ * change). If a later hypothesis rewrites text that was already passed on, the rewrite is
+ * skipped until the final text, which then only adds what is new.
+ */
+export class TranscriptFeeder {
+  private fed = "";
+
+  /** Returns the text to append after an interim hypothesis for the current segment. */
+  interim(hypothesis: string): string {
+    const stable = stablePart(hypothesis);
+    if (stable.startsWith(this.fed)) {
+      const delta = stable.slice(this.fed.length);
+      this.fed = stable;
+      return delta;
+    }
+    // Some servers send increments instead of whole hypotheses: nothing in common means "new text".
+    if (this.fed && commonPrefix(this.fed, hypothesis) < 3 && !this.fed.endsWith(hypothesis)) {
+      const piece = stablePart(hypothesis);
+      this.fed += piece;
+      return piece;
+    }
+    return "";
+  }
+
+  /** Returns the remaining text when a segment is finalized, and starts the next segment. */
+  final(text: string): string {
+    let delta: string;
+    if (text.startsWith(this.fed)) delta = text.slice(this.fed.length);
+    else if (commonPrefix(this.fed, text) < 3 && !this.fed.includes(text)) delta = text;
+    else delta = afterSameAmount(this.fed, text);
+    this.fed = "";
+    // A pause separates segments, so the next one must not glue onto this one.
+    return delta && !/\s$/.test(delta) ? `${delta} ` : delta;
+  }
+
+  reset() {
+    this.fed = "";
+  }
+}
+
+/**
+ * After a rewrite, skip as much of the final text as was already passed on: the same number
+ * of words for spaced languages, the same number of characters otherwise.
+ */
+function afterSameAmount(fed: string, text: string): string {
+  const fedWords = fed.trim().split(/\s+/).filter(Boolean);
+  if (fedWords.length > 1) {
+    const words = text.trim().split(/\s+/);
+    return words.slice(fedWords.length).join(" ");
+  }
+  return text.slice(fed.length);
+}
+
+/** Interim text up to the last word boundary; unspaced scripts hold back the last few characters. */
+export function stablePart(text: string): string {
+  const boundary = Math.max(
+    text.lastIndexOf(" "),
+    ...[".", ",", "?", "!", "。", "，", "？", "！", "、"].map((p) => text.lastIndexOf(p)),
+  );
+  if (boundary >= 0 && !UNSPACED_SCRIPT.test(text.slice(boundary + 1)))
+    return text.slice(0, boundary + 1);
+  if (UNSPACED_SCRIPT.test(text.slice(-1))) return text.slice(0, Math.max(0, text.length - 3));
+  return boundary >= 0 ? text.slice(0, boundary + 1) : "";
+}

@@ -595,15 +595,20 @@
   padding: 0.3em 0.6em;
   border-radius: 0.15em;
   color: #fff;
-  text-align: center;
+  /* Captions read from the left edge like subtitles, not from the middle. */
+  text-align: left;
   line-height: 1.45;
   font-weight: 600;
   pointer-events: none;
 }
+/* Keep the newest words in view: when a rolling line is longer than the allowed lines,
+   the oldest lines scroll off the top instead of the latest ones being cut at the bottom. */
 .control-caption p {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: var(--caption-lines, 2);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  line-height: 1.45;
+  max-height: calc(var(--caption-lines, 2) * 1.45em);
   overflow: hidden;
   margin: 0;
   white-space: pre-wrap;
@@ -1207,3 +1212,12 @@
 .mic-level span { display: block; height: 100%; background: #16a34a; transition: width 80ms linear; }
 .sender-mic { margin-top: 1rem; padding: .75rem 1rem; border: 1px solid var(--border); border-radius: .75rem; }
 .sender-mic summary { cursor: pointer; font-weight: 600; }
+
+/* Top bar: remaining time and top-up */
+.wallet-badge { display: inline-flex; align-items: center; gap: .35rem; padding: .3rem .65rem; border-radius: 999px; border: 1px solid var(--border); font-size: .85rem; font-weight: 600; white-space: nowrap; }
+.wallet-badge.is-ok { color: #16a34a; border-color: color-mix(in oklab, #16a34a 45%, transparent); }
+.wallet-badge.is-low { color: #d97706; border-color: #d97706; }
+.wallet-badge.is-empty { color: #dc2626; border-color: #dc2626; }
+.wallet-credit { flex: 0 0 auto; }
+.wallet-org-note { font-size: .85rem; color: var(--muted-foreground); }
+.wallet-org-note a { text-decoration: underline; }

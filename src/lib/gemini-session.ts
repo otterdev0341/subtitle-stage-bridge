@@ -9,6 +9,8 @@ export type GeminiMessage = {
   error?: { code?: number; status?: string };
   serverContent?: {
     inputTranscription?: { text?: string };
+    /** Live transcription model: a speculative hypothesis of the segment being spoken. */
+    interimInputTranscription?: { text?: string };
     outputTranscription?: { text?: string };
     turnComplete?: boolean;
   };
@@ -34,6 +36,10 @@ export class GeminiSession {
     onState: (status: GeminiStatus, error: string) => void;
     onMessage: (message: GeminiMessage) => void;
     onFatal: () => void;
+    /** Overrides the setup message, for models that are not speech-to-speech interpreters. */
+    setup?: (model: string) => Record<string, unknown>;
+    /** Reconnects before a server-side session limit is reached (no resumption across it). */
+    maxSessionMs?: number;
   }) {}
 
   start() {
@@ -144,6 +150,10 @@ export class GeminiSession {
       this.ready = false;
       socket.onopen = () => {
         if (this.socket !== socket || !this.active) return;
+        if (this.options.setup) {
+          socket.send(JSON.stringify({ setup: this.options.setup(model) }));
+          return;
+        }
         socket.send(JSON.stringify({ setup: {
           model: `models/${model}`,
           generationConfig: { responseModalities: ["AUDIO"] },
@@ -172,6 +182,12 @@ export class GeminiSession {
             this.ready = true;
             this.options.onState("live", "");
             this.stableTimer = setTimeout(() => { this.attempts = 0; }, 30000);
+            if (this.options.maxSessionMs) {
+              clearTimeout(this.rotateTimer);
+              this.rotateTimer = setTimeout(() => {
+                if (this.socket === socket && this.active) this.replace();
+              }, this.options.maxSessionMs);
+            }
             const frames = this.frames;
             this.frames = [];
             for (const frame of frames) this.sendAudio(frame);

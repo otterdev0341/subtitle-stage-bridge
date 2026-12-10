@@ -15,7 +15,8 @@ import { Button } from "@/components/ui/button";
 import { GeminiDock } from "@/components/stage/GeminiDock";
 import { useRoomSync } from "@/lib/account-sync";
 import { useRoomWallet } from "@/hooks/use-room-wallet";
-import { RoomWalletPanel } from "./RoomWalletPanel";
+import { WalletBadge } from "./WalletBadge";
+import { AccountMenu } from "@/components/AccountMenu";
 import { defaultCaption, publishCaption, type CaptionTrack } from "@/lib/captions";
 import { DEFAULT_HOLD_TEXTS, HOLD_KEY, type HoldTexts } from "@/lib/stage-layout";
 import {
@@ -207,6 +208,8 @@ export function PresentMode({ roomId }: { roomId: string }) {
             <Settings2 size={15} /> โหมดควบคุมขั้นสูง
           </Link>
         </Button>
+        <WalletBadge wallet={wallet.wallet} error={wallet.error} onRedeem={wallet.redeem} />
+        <AccountMenu />
       </header>
 
       {!live ? (
@@ -295,7 +298,6 @@ export function PresentMode({ roomId }: { roomId: string }) {
 
       <section className="present-translate" aria-label="แปลภาษา">
         <h2>แปลภาษาจากไมค์เครื่องนี้</h2>
-        <RoomWalletPanel wallet={wallet.wallet} error={wallet.error} onRedeem={wallet.redeem} />
         <GeminiDock
           roomId={roomId}
           onWallet={wallet.setWallet}
