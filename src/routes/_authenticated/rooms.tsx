@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowUpRight, LayoutGrid, List, Monitor, Pencil, Play, Plus, Power, RadioTower, Trash2 } from "lucide-react";
+import { ArrowUpRight, Building2, LayoutGrid, List, Monitor, Pencil, Play, Plus, Power, RadioTower, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -83,7 +83,7 @@ function MyRooms() {
   const toggle = useMutation({
     mutationFn: ({ id, open }: { id: string; open: boolean }) => setRoomOpen(id, open),
     onSuccess: refresh,
-    onError: () => toast.error("เปลี่ยนสถานะห้องไม่สำเร็จ"),
+    onError: (e) => toast.error(e instanceof Error && e.message ? e.message : "เปลี่ยนสถานะห้องไม่สำเร็จ"),
   });
   const controls = (room: RoomRow) => <div className="rooms-item-actions">
     <Button size="sm" variant={room.is_open ? "outline" : "default"} disabled={toggle.isPending} onClick={() => {
@@ -108,7 +108,7 @@ function MyRooms() {
     <div className="mx-auto max-w-6xl">
       <header className="flex items-center justify-between gap-3">
         <Link to="/" className="relay-brand"><span className="relay-brand-mark"><RadioTower size={18} /></span><span>live<span className="relay-brand-light">{" relay"}</span></span></Link>
-        <AccountMenu />
+        <div className="flex items-center gap-2"><Button asChild variant="ghost"><Link to="/org" search={{}}><Building2 size={16} /> องค์กร</Link></Button><AccountMenu /></div>
       </header>
       <section className="relay-rooms">
         <div className="rooms-heading"><div><span className="rooms-eyebrow">WORKSPACE</span><h1>ห้องของฉัน</h1></div>

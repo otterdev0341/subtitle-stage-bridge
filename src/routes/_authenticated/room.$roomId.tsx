@@ -27,6 +27,8 @@ import { ControlRoom } from "@/components/stage/ControlRoom";
 import { OutputRoom } from "@/components/stage/OutputRoom";
 import { PresentMode } from "@/components/present/PresentMode";
 import { RemoteStation } from "@/components/station/RemoteStation";
+import { RoomWalletPanel } from "@/components/present/RoomWalletPanel";
+import { useRoomWallet } from "@/hooks/use-room-wallet";
 import { roomInviteUrl, parseRoomView, type RoomLinkView } from "@/lib/room-links";
 import { isSourceId, sourceInfo, type SourceId } from "@/lib/sources";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -72,7 +74,8 @@ function BroadcastRoom() {
       await qc.invalidateQueries({ queryKey: ["room-access", roomId] });
       await qc.invalidateQueries({ queryKey: ["rooms"] });
     },
-    onError: () => toast.error("เปลี่ยนสถานะห้องไม่สำเร็จ"),
+    onError: (e) =>
+      toast.error(e instanceof Error && e.message ? e.message : "เปลี่ยนสถานะห้องไม่สำเร็จ"),
   });
   const owner = access.data?.is_owner === true;
   const open = !access.isError && canShareInRoom(access.data);
@@ -104,6 +107,7 @@ function BroadcastRoom() {
             ? "กรุณาตรวจการเชื่อมต่อแล้วลองอีกครั้ง"
             : "ไม่สามารถส่งภาพเข้าห้องได้จนกว่าเจ้าของจะเปิดห้อง"}
         </p>
+        {owner && <ClosedRoomWallet roomId={roomId} />}
         {owner && (
           <Button disabled={toggle.isPending} onClick={() => toggle.mutate(true)}>
             <Power /> เปิดห้อง
@@ -148,4 +152,10 @@ function BroadcastRoom() {
       )}
     </div>
   );
+}
+
+/** A closed room's owner can top up time here before reopening. */
+function ClosedRoomWallet({ roomId }: { roomId: string }) {
+  const wallet = useRoomWallet(roomId);
+  return <RoomWalletPanel wallet={wallet.wallet} error={wallet.error} onRedeem={wallet.redeem} />;
 }
