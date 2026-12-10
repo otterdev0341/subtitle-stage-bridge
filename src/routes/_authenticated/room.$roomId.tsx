@@ -27,6 +27,7 @@ import { ControlRoom } from "@/components/stage/ControlRoom";
 import { OutputRoom } from "@/components/stage/OutputRoom";
 import { PresentMode } from "@/components/present/PresentMode";
 import { RemoteStation } from "@/components/station/RemoteStation";
+import { MicStation } from "@/components/station/MicStation";
 import { RoomWalletPanel } from "@/components/present/RoomWalletPanel";
 import { useRoomWallet } from "@/hooks/use-room-wallet";
 import { roomInviteUrl, parseRoomView, type RoomLinkView } from "@/lib/room-links";
@@ -80,7 +81,7 @@ function BroadcastRoom() {
   const owner = access.data?.is_owner === true;
   const open = !access.isError && canShareInRoom(access.data);
   // Owner-only pages: the advanced Control Room and the single-computer present mode.
-  const director = !isSourceId(view) && view !== "stage" && view !== "presenter";
+  const director = !isSourceId(view) && view !== "stage" && view !== "presenter" && view !== "mic";
 
   if (access.isPending)
     return (
@@ -141,7 +142,9 @@ function BroadcastRoom() {
         pending={toggle.isPending}
         onConfirm={() => toggle.mutateAsync(false)}
       />
-      {view === "present" ? (
+      {view === "mic" ? (
+        <MicStation key={roomId} roomId={roomId} />
+      ) : view === "present" ? (
         <PresentMode key={roomId} roomId={roomId} />
       ) : isSourceId(view) ? (
         <RemoteStation key={`${roomId}-${view}`} roomId={roomId} role={view} />

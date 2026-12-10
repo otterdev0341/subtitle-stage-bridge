@@ -16,7 +16,7 @@ export const GRANT_TTL_MS = 12 * 60 * 60_000;
 
 /** Views a guest may open. The owner-only director and present pages are never offered. */
 export function isGuestView(view: RoomLinkView): boolean {
-  return isSourceId(view) || view === "stage" || view === "presenter";
+  return isSourceId(view) || view === "stage" || view === "presenter" || view === "mic";
 }
 
 async function hmac(secret: string, message: string): Promise<Uint8Array> {

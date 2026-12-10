@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { OutputRoom } from "@/components/stage/OutputRoom";
 import { RemoteStation } from "@/components/station/RemoteStation";
+import { MicStation } from "@/components/station/MicStation";
 import { RoomStatus } from "@/components/RoomStatus";
 import { useRoomAccess } from "@/hooks/use-room-access";
 import { canShareInRoom } from "@/lib/room-access";
@@ -205,7 +206,9 @@ function GuestRoom({
     );
   return (
     <div key={access.data?.signaling_key}>
-      {isSourceId(view) ? (
+      {view === "mic" ? (
+        <MicStation key={roomId} roomId={roomId} />
+      ) : isSourceId(view) ? (
         <RemoteStation key={`${roomId}-${view}`} roomId={roomId} role={view} />
       ) : (
         <OutputRoom key={`${roomId}-${view}`} roomId={roomId} presenter={view === "presenter"} />

@@ -11,6 +11,8 @@ import { LANGUAGES, swapLanguages, translationPrompt } from "@/lib/gemini-live";
 import { GeminiSession, type GeminiStatus } from "@/lib/gemini-session";
 import type { TranslationSettings } from "@/lib/account-sync";
 import { useLiveMeter } from "@/hooks/use-room-wallet";
+import { useMicListener } from "@/lib/remote-mic";
+import { MicInvite } from "@/components/station/MicInvite";
 import type { RoomWallet } from "@/lib/time-wallet.functions";
 
 const WORKLET = `class P extends AudioWorkletProcessor{constructor(){super();this.b=[];this.n=0}
@@ -103,7 +105,10 @@ export function GeminiDock({
   const startEpoch = useRef(0);
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
-  const audio = useRef<{ ctx: AudioContext; stream: MediaStream } | null>(null);
+  const audio = useRef<{ ctx: AudioContext; stream: MediaStream; owned: boolean } | null>(null);
+  const remote = useMicListener(roomId);
+  const [micSource, setMicSource] = useState("local");
+  const remoteMic = remote.mics.find((m) => m.id === micSource) ?? null;
   const buf = useRef({ src: "", out: "", last: 0 });
   const publishRef = useRef(onPublish);
   publishRef.current = onPublish;
@@ -123,7 +128,8 @@ export function GeminiDock({
   }, []);
 
   const releaseMicrophone = useCallback(() => {
-    audio.current?.stream.getTracks().forEach((track) => track.stop());
+    // A remote mic's stream belongs to its WebRTC connection; only a local capture is stopped here.
+    if (audio.current?.owned) audio.current.stream.getTracks().forEach((track) => track.stop());
     void audio.current?.ctx.close();
     audio.current = null;
   }, []);
@@ -244,16 +250,26 @@ export function GeminiDock({
     }
     let stream: MediaStream | undefined;
     let ctx: AudioContext | undefined;
+    const owned = micSource === "local";
+    if (!owned && !remoteMic?.stream) {
+      meter.end();
+      running.current = false;
+      setStatus("error");
+      setError("ไมค์ที่เลือกยังไม่ได้เชื่อมต่อ กรุณากดเริ่มส่งเสียงบนมือถือหรือเครื่องที่สองก่อน");
+      return;
+    }
     try {
-      stream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 },
-      });
+      stream = owned
+        ? await navigator.mediaDevices.getUserMedia({
+            audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 },
+          })
+        : remoteMic!.stream!;
       if (!running.current || epoch !== startEpoch.current) {
-        stream.getTracks().forEach((track) => track.stop());
+        if (owned) stream.getTracks().forEach((track) => track.stop());
         return;
       }
       ctx = new AudioContext({ sampleRate: 16000 });
-      audio.current = { ctx, stream };
+      audio.current = { ctx, stream, owned };
       const url = URL.createObjectURL(new Blob([WORKLET], { type: "application/javascript" }));
       try {
         await ctx.audioWorklet.addModule(url);
@@ -327,14 +343,18 @@ export function GeminiDock({
             if (!running.current || epoch !== startEpoch.current) return;
             stop();
             setStatus("error");
-            setError("ไมโครโฟนหยุดทำงาน กรุณาเชื่อมต่อไมค์แล้วเริ่มใหม่");
+            setError(
+              owned
+                ? "ไมโครโฟนหยุดทำงาน กรุณาเชื่อมต่อไมค์แล้วเริ่มใหม่"
+                : "ไมค์ระยะไกลหลุดการเชื่อมต่อ กรุณาเปิดหน้าไมค์บนอุปกรณ์นั้นแล้วเริ่มแปลใหม่",
+            );
           },
           { once: true },
         );
       liveSession.start();
     } catch {
       meter.end();
-      stream?.getTracks().forEach((track) => track.stop());
+      if (owned) stream?.getTracks().forEach((track) => track.stop());
       if (ctx && ctx.state !== "closed") void ctx.close();
       if (epoch !== startEpoch.current) return;
       running.current = false;
@@ -456,6 +476,27 @@ export function GeminiDock({
         />
         แปลทีละวลี (ทดลอง): ซับเร็วขึ้น และสลับภาษาให้เองเมื่อผู้พูดเปลี่ยนภาษา
       </label>
+      {roomId && (
+        <div className="control-mic-source">
+          <label>
+            แหล่งเสียง
+            <select
+              disabled={live || !ready}
+              value={remoteMic || micSource === "local" ? micSource : "local"}
+              onChange={(e) => setMicSource(e.target.value)}
+            >
+              <option value="local">ไมค์เครื่องนี้</option>
+              {remote.mics.map((m) => (
+                <option key={m.id} value={m.id} disabled={!m.stream}>
+                  {m.name}
+                  {m.stream ? "" : " (กำลังเชื่อมต่อ…)"}
+                </option>
+              ))}
+            </select>
+          </label>
+          <MicInvite roomId={roomId} connected={remote.mics.length} />
+        </div>
+      )}
       <div className="control-actions">
         {live ? (
           <Button variant="destructive" onClick={stop}>
@@ -463,7 +504,10 @@ export function GeminiDock({
           </Button>
         ) : (
           <Button disabled={!ready} onClick={() => void start()}>
-            <Mic size={16} /> เริ่มแปลจากไมค์เครื่องนี้
+            <Mic size={16} />{" "}
+            {micSource === "local" || !remoteMic
+              ? "เริ่มแปลจากไมค์เครื่องนี้"
+              : `เริ่มแปลจาก ${remoteMic.name}`}
           </Button>
         )}
         <span className={`control-gemini-status is-${status}`}>

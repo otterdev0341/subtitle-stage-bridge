@@ -1183,3 +1183,27 @@
 .org-neg { color: #dc2626; }
 .org-pos { color: #16a34a; }
 .org-create summary { cursor: pointer; color: var(--muted-foreground); margin-bottom: .75rem; }
+
+/* Remote microphones */
+.control-mic-source { display: grid; gap: .5rem; }
+.control-mic-source select { width: 100%; }
+.mic-invite summary { cursor: pointer; display: flex; gap: .4rem; align-items: center; font-size: .9rem; }
+.mic-invite-count { margin-left: auto; padding: 0 .5rem; border-radius: 1rem; background: #16a34a; color: #fff; font-size: .75rem; }
+.mic-invite-body { display: flex; gap: 1rem; align-items: flex-start; flex-wrap: wrap; margin-top: .6rem; }
+.mic-invite-body img { border-radius: .5rem; background: #fff; }
+.mic-invite-body > div { display: grid; gap: .5rem; flex: 1 1 14rem; font-size: .9rem; }
+.mic-station { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.25rem; padding: 2rem 1.25rem; text-align: center; background: var(--background); color: var(--foreground); }
+.mic-station.is-compact { min-height: 0; padding: 1rem 0; align-items: stretch; }
+.mic-station header { display: flex; gap: .5rem; align-items: center; }
+.mic-station h1 { font-size: 1.5rem; font-weight: 700; }
+.mic-main { min-height: 4.5rem; min-width: min(100%, 18rem); font-size: 1.25rem; border-radius: 1rem; }
+.mic-station.is-compact .mic-main { min-height: 3rem; font-size: 1rem; }
+.mic-name { display: grid; gap: .35rem; width: min(100%, 22rem); text-align: left; font-size: .9rem; }
+.mic-name input, .mic-name select { padding: .55rem .7rem; border-radius: .5rem; border: 1px solid var(--border); background: transparent; color: inherit; font-size: 1rem; }
+.mic-status { max-width: 26rem; color: var(--muted-foreground); }
+.mic-status.is-live { color: #16a34a; font-weight: 600; }
+.mic-status.is-error { color: #dc2626; }
+.mic-level { width: min(100%, 22rem); height: .6rem; border-radius: 1rem; background: var(--muted); overflow: hidden; }
+.mic-level span { display: block; height: 100%; background: #16a34a; transition: width 80ms linear; }
+.sender-mic { margin-top: 1rem; padding: .75rem 1rem; border: 1px solid var(--border); border-radius: .75rem; }
+.sender-mic summary { cursor: pointer; font-weight: 600; }
