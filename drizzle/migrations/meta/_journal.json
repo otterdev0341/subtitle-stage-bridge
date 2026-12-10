@@ -36,6 +36,13 @@
       "when": 1795235707069,
       "tag": "0004_room_open_close_access",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796925476527,
+      "tag": "0005_usage_codes_pins_time_wallet",
+      "breakpoints": true
     }
   ]
 }

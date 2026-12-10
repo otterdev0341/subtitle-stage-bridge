@@ -62,7 +62,7 @@ export function useRoomSync(roomId: string) {
         const local = loadTemplates(localStorage);
         if (!localStorage.getItem(MIGRATED) && local.length) {
           await supabase.from("stage_templates").upsert(
-            local.map((t) => ({ id: t.id, owner_id: uid, name: t.name, layout: t.layout as unknown as Json })),
+            local.map((t) => ({ id: t.id, owner_id: uid, name: t.name, layout: t.layout as unknown as NonNullable<Json> })),
           );
         }
         localStorage.setItem(MIGRATED, "1");
@@ -87,7 +87,7 @@ export function useRoomSync(roomId: string) {
       timer.current = window.setTimeout(() => {
         void supabase
           .from("rooms")
-          .update({ state: state as Json, updated_at: new Date().toISOString() })
+          .update({ state: state as NonNullable<Json>, updated_at: new Date().toISOString() })
           .eq("id", roomId);
       }, 1500);
     },
@@ -96,7 +96,7 @@ export function useRoomSync(roomId: string) {
   const saveTranslation = useCallback(
     (next: TranslationSettings) => {
       setTranslation(next);
-      if (owned) void supabase.from("rooms").update({ translation: next as unknown as Json }).eq("id", roomId);
+      if (owned) void supabase.from("rooms").update({ translation: next as unknown as NonNullable<Json> }).eq("id", roomId);
     },
     [owned, roomId],
   );
@@ -106,7 +106,7 @@ export function useRoomSync(roomId: string) {
     const ids = list.map((t) => t.id);
     if (ids.length)
       await supabase.from("stage_templates").upsert(
-        list.map((t) => ({ id: t.id, owner_id: uid, name: t.name, layout: t.layout as unknown as Json })),
+        list.map((t) => ({ id: t.id, owner_id: uid, name: t.name, layout: t.layout as unknown as NonNullable<Json> })),
       );
     const q = supabase.from("stage_templates").delete().eq("owner_id", uid);
     await (ids.length ? q.not("id", "in", `(${ids.join(",")})`) : q);
