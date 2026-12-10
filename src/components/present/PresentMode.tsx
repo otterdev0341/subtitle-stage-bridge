@@ -14,6 +14,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { GeminiDock } from "@/components/stage/GeminiDock";
 import { useRoomSync } from "@/lib/account-sync";
+import { useRoomWallet } from "@/hooks/use-room-wallet";
+import { RoomWalletPanel } from "./RoomWalletPanel";
 import { defaultCaption, publishCaption, type CaptionTrack } from "@/lib/captions";
 import { DEFAULT_HOLD_TEXTS, HOLD_KEY, type HoldTexts } from "@/lib/stage-layout";
 import {
@@ -49,6 +51,7 @@ function readHoldTexts(): HoldTexts {
  */
 export function PresentMode({ roomId }: { roomId: string }) {
   const sync = useRoomSync(roomId);
+  const wallet = useRoomWallet(roomId);
   const [show, dispatch] = useReducer(reduceSimpleShow, roomId, loadSimpleShow);
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [error, setError] = useState("");
@@ -292,7 +295,10 @@ export function PresentMode({ roomId }: { roomId: string }) {
 
       <section className="present-translate" aria-label="แปลภาษา">
         <h2>แปลภาษาจากไมค์เครื่องนี้</h2>
+        <RoomWalletPanel wallet={wallet.wallet} error={wallet.error} onRedeem={wallet.redeem} />
         <GeminiDock
+          roomId={roomId}
+          onWallet={wallet.setWallet}
           ready={sync.ready}
           settings={sync.translation}
           onSettings={sync.saveTranslation}

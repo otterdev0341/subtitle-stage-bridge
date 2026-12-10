@@ -49,6 +49,8 @@ import { CaptionAppearance } from "./CaptionAppearance";
 import { GeminiDock } from "./GeminiDock";
 import { AccountMenu } from "@/components/AccountMenu";
 import { useRoomSync } from "@/lib/account-sync";
+import { useRoomWallet } from "@/hooks/use-room-wallet";
+import { RoomWalletPanel } from "@/components/present/RoomWalletPanel";
 import { ShowToolbar } from "./ShowToolbar";
 
 export function ControlRoom({ roomId }: { roomId: string }) {
@@ -81,6 +83,7 @@ export function ControlRoom({ roomId }: { roomId: string }) {
   const session = useBroadcastSession(roomId, onCommand);
   const { start, stop, sendLayout } = session;
   const sync = useRoomSync(roomId);
+  const wallet = useRoomWallet(roomId);
   const { saveState } = sync;
   useEffect(() => {
     void start("director");
@@ -422,7 +425,8 @@ export function ControlRoom({ roomId }: { roomId: string }) {
             <section className="control-card">
               <h2>แปลสดด้วย Gemini Live</h2>
               <p className="control-muted">ใช้ไมค์ของเครื่องนี้ คำแปลขึ้นเป็นซับบน Program ทันที ปรับขนาดหรือซ่อนซับได้ในแท็บ Live</p>
-              <GeminiDock ready={sync.ready} active={tab === "translate"} settings={sync.translation} onSettings={sync.saveTranslation} onPublish={publish} />
+              <RoomWalletPanel wallet={wallet.wallet} error={wallet.error} onRedeem={wallet.redeem} />
+              <GeminiDock roomId={roomId} onWallet={wallet.setWallet} ready={sync.ready} active={tab === "translate"} settings={sync.translation} onSettings={sync.saveTranslation} onPublish={publish} />
               <CaptionAppearance track={program.captions ?? defaultCaption()} onChange={setCaptions} />
             </section>
           </TabsContent>
