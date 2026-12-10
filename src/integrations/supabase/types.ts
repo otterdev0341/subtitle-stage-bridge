@@ -21,6 +21,7 @@ export type Database = {
           id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           display_name?: string
@@ -43,10 +44,11 @@ export type Database = {
           name: string
           owner_id: string
           signaling_key: string
-          state: Json
-          translation: Json
+          state: NonNullable<Json>
+          translation: NonNullable<Json>
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -54,8 +56,8 @@ export type Database = {
           name?: string
           owner_id: string
           signaling_key?: string
-          state?: Json
-          translation?: Json
+          state?: NonNullable<Json>
+          translation?: NonNullable<Json>
           updated_at?: string
         }
         Update: {
@@ -65,8 +67,8 @@ export type Database = {
           name?: string
           owner_id?: string
           signaling_key?: string
-          state?: Json
-          translation?: Json
+          state?: NonNullable<Json>
+          translation?: NonNullable<Json>
           updated_at?: string
         }
         Relationships: []
@@ -75,21 +77,22 @@ export type Database = {
         Row: {
           created_at: string
           id: string
-          layout: Json
+          layout: NonNullable<Json>
           name: string
           owner_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
-          layout: Json
+          layout: NonNullable<Json>
           name: string
           owner_id: string
         }
         Update: {
           created_at?: string
           id?: string
-          layout?: Json
+          layout?: NonNullable<Json>
           name?: string
           owner_id?: string
         }
