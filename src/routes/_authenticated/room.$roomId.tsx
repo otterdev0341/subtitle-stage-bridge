@@ -25,6 +25,7 @@ import {
 import { CroppedVideo } from "@/components/stage/CroppedVideo";
 import { ControlRoom } from "@/components/stage/ControlRoom";
 import { OutputRoom } from "@/components/stage/OutputRoom";
+import { PresentMode } from "@/components/present/PresentMode";
 import { roomInviteUrl, parseRoomView, type RoomLinkView } from "@/lib/room-links";
 import { isSourceId, sourceInfo, type SourceId } from "@/lib/sources";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -71,6 +72,7 @@ function BroadcastRoom() {
   });
   const owner = access.data?.is_owner === true;
   const open = !access.isError && canShareInRoom(access.data);
+  // Owner-only pages: the advanced Control Room and the single-computer present mode.
   const director = !isSourceId(view) && view !== "stage" && view !== "presenter";
 
   if (access.isPending) return <main className="room-unavailable"><LoaderCircle className="relay-spin" /><p>กำลังตรวจสถานะห้อง…</p></main>;
@@ -90,7 +92,7 @@ function BroadcastRoom() {
     </div>}
     <CloseRoomDialog open={confirmClose} onOpenChange={setConfirmClose} pending={toggle.isPending}
       onConfirm={() => toggle.mutateAsync(false)} />
-    {isSourceId(view) ? <RemoteStation key={`${roomId}-${view}`} roomId={roomId} role={view} /> : director ? <ControlRoom key={roomId} roomId={roomId} /> : <OutputRoom key={`${roomId}-${view}`} roomId={roomId} presenter={view === "presenter"} />}
+    {view === "present" ? <PresentMode key={roomId} roomId={roomId} /> : isSourceId(view) ? <RemoteStation key={`${roomId}-${view}`} roomId={roomId} role={view} /> : director ? <ControlRoom key={roomId} roomId={roomId} /> : <OutputRoom key={`${roomId}-${view}`} roomId={roomId} presenter={view === "presenter"} />}
   </div>;
 }
 

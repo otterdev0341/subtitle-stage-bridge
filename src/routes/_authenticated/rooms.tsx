@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowUpRight, LayoutGrid, List, Monitor, Pencil, Plus, Power, RadioTower, Trash2 } from "lucide-react";
+import { ArrowUpRight, LayoutGrid, List, Monitor, Pencil, Play, Plus, Power, RadioTower, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -61,7 +61,7 @@ function MyRooms() {
       if (error) throw error;
       return data.id;
     },
-    onSuccess: (id) => void navigate({ to: "/room/$roomId", params: { roomId: id }, search: { view: "director" } }),
+    onSuccess: (id) => void navigate({ to: "/room/$roomId", params: { roomId: id }, search: { view: "present" } }),
     onError: () => toast.error("สร้างห้องไม่สำเร็จ"),
   });
   const rename = useMutation({
@@ -92,7 +92,8 @@ function MyRooms() {
     }}><Power size={14} />{room.is_open ? "ปิดห้อง" : "เปิดห้อง"}</Button>
     <Button size="icon" variant="ghost" title="เปลี่ยนชื่อ" aria-label={`เปลี่ยนชื่อ ${room.name}`} onClick={() => { setEditing(room.id); setEditName(room.name); }}><Pencil size={15} /></Button>
     <Button size="icon" variant="ghost" title="ลบห้อง" aria-label={`ลบห้อง ${room.name}`} disabled={remove.isPending} onClick={() => window.confirm(`ลบห้อง "${room.name}"?`) && remove.mutate(room.id)}><Trash2 size={15} /></Button>
-    <Button asChild size="icon" variant="outline" title="เข้าห้องควบคุม" aria-label={`เข้าห้อง ${room.name}`}><Link to="/room/$roomId" params={{ roomId: room.id }} search={{ view: "director" }}><ArrowUpRight size={15} /></Link></Button>
+    <Button asChild size="icon" variant="ghost" title="โหมดควบคุมขั้นสูง" aria-label={`โหมดควบคุมขั้นสูง ${room.name}`}><Link to="/room/$roomId" params={{ roomId: room.id }} search={{ view: "director" }}><ArrowUpRight size={15} /></Link></Button>
+    <Button asChild size="sm" title="เริ่มนำเสนอจากเครื่องนี้" aria-label={`เริ่มนำเสนอ ${room.name}`}><Link to="/room/$roomId" params={{ roomId: room.id }} search={{ view: "present" }}><Play size={14} /> นำเสนอ</Link></Button>
   </div>;
   const roomName = (room: RoomRow) => editing === room.id ? <form className="rooms-rename" onSubmit={(e) => {
     e.preventDefault();
@@ -100,7 +101,7 @@ function MyRooms() {
   }}>
     <Input aria-label="ชื่อห้องใหม่" autoFocus value={editName} onChange={(e) => setEditName(e.target.value)} maxLength={80} />
     <div><Button type="submit" size="sm" disabled={rename.isPending}>บันทึก</Button><Button type="button" size="sm" variant="ghost" onClick={() => setEditing(null)}>ยกเลิก</Button></div>
-  </form> : <Link className="rooms-item-name" to="/room/$roomId" params={{ roomId: room.id }} search={{ view: "director" }}>{room.name}</Link>;
+  </form> : <Link className="rooms-item-name" to="/room/$roomId" params={{ roomId: room.id }} search={{ view: "present" }}>{room.name}</Link>;
   const updated = (room: RoomRow) => new Date(room.updated_at).toLocaleString("th-TH", { dateStyle: "medium", timeStyle: "short" });
 
   return <main className="relay-home min-h-screen px-5 py-6 sm:px-10 sm:py-9">
