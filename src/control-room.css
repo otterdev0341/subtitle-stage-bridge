@@ -1131,3 +1131,15 @@
 .present-proj-window { margin: 0; background: #000; overflow: hidden; cursor: none; }
 .present-fs-btn { position: fixed; z-index: 50; left: 50%; bottom: 32px; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 10px; padding: 14px 22px; border: 0; border-radius: 999px; background: #fff; color: #000; font: 600 18px/1 system-ui, sans-serif; cursor: pointer; }
 .control-gemini .control-gemini-mode { flex-direction: row; align-items: center; gap: 8px; font-size: 14px; }
+
+/* Room time wallet */
+.present-wallet { display: grid; gap: .6rem; padding: .8rem 1rem; margin-bottom: 1rem; border: 1px solid hsl(var(--border, 220 13% 30%)); border-radius: .75rem; }
+.present-wallet.is-low { border-color: #d97706; }
+.present-wallet.is-empty { border-color: #dc2626; }
+.present-wallet-balance { display: flex; gap: .6rem; align-items: flex-start; }
+.present-wallet-balance div { display: grid; gap: .15rem; }
+.present-wallet-balance small { opacity: .75; }
+.present-wallet-redeem { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
+.present-wallet-redeem label { font-size: .85rem; opacity: .8; }
+.present-wallet-redeem input { flex: 1 1 12rem; min-width: 0; padding: .45rem .6rem; border-radius: .5rem; border: 1px solid hsl(var(--border, 220 13% 30%)); background: transparent; font-family: ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase; }
+.present-wallet-ok { color: #16a34a; font-size: .9rem; }

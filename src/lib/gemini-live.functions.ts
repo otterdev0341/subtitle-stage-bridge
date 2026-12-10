@@ -2,11 +2,16 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { GEMINI_LIVE_MODEL } from "./gemini-live";
 import { GEMINI_TOKEN_ERRORS } from "./gemini-errors";
+import { z } from "zod";
+import { assertLiveSession } from "./time-wallet.functions";
 
 /** Short-lived, single-use Gemini Live token so the API key never reaches the browser. */
 export const createGeminiLiveToken = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .handler(async () => {
+  .inputValidator(z.object({ liveSessionId: z.string().uuid().optional() }).optional())
+  .handler(async ({ data, context }) => {
+    // While billing is enforced, a token is only issued to a room with an open, metered session.
+    await assertLiveSession(data?.liveSessionId, context.userId);
     const key = process.env["GEMINI_API_KEY"];
     if (!key) throw new Error(GEMINI_TOKEN_ERRORS.missing);
     const now = Date.now();

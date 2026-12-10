@@ -10,6 +10,8 @@ import { resolveDirection, type Pair } from "@/lib/flex-direction";
 import { LANGUAGES, swapLanguages, translationPrompt } from "@/lib/gemini-live";
 import { GeminiSession, type GeminiStatus } from "@/lib/gemini-session";
 import type { TranslationSettings } from "@/lib/account-sync";
+import { useLiveMeter } from "@/hooks/use-room-wallet";
+import type { RoomWallet } from "@/lib/time-wallet.functions";
 
 const WORKLET = `class P extends AudioWorkletProcessor{constructor(){super();this.b=[];this.n=0}
 process(i){const c=i[0]&&i[0][0];if(c){this.b.push(new Float32Array(c));this.n+=c.length;
@@ -50,14 +52,35 @@ export function GeminiDock({
   onPublish,
   active = true,
   ready = true,
+  roomId,
+  onWallet,
 }: {
   settings: TranslationSettings;
   onSettings: (next: TranslationSettings) => void;
   onPublish: (source: string, text: string) => void;
   active?: boolean;
   ready?: boolean;
+  /** When set, live translation is metered against the room's time wallet. */
+  roomId?: string;
+  onWallet?: (wallet: RoomWallet) => void;
 }) {
-  const getToken = useServerFn(createGeminiLiveToken);
+  const requestToken = useServerFn(createGeminiLiveToken);
+  const stopRef = useRef<() => void>(() => undefined);
+  const meter = useLiveMeter(
+    roomId,
+    () => {
+      stopRef.current();
+      setStatus("error");
+      setError(
+        "เวลาของห้องหมดแล้ว (รวมเวลาผ่อนผัน) การแปลจึงหยุด กรุณาเติมโค้ดใช้งานแล้วเริ่มใหม่",
+      );
+    },
+    onWallet,
+  );
+  const getToken = useCallback(
+    () => requestToken({ data: { liveSessionId: meter.sessionId() } }),
+    [requestToken, meter],
+  );
   const translate = useServerFn(translateClause);
   const [mode, setMode] = useState<TranslateMode>(readMode);
   const clauseRun = useRef<{
@@ -116,6 +139,7 @@ export function GeminiDock({
 
   const stop = useCallback(() => {
     running.current = false;
+    meter.end();
     endClauses();
     startEpoch.current++;
     session.current?.stop();
@@ -124,7 +148,8 @@ export function GeminiDock({
     flush(true);
     setError("");
     setStatus("idle");
-  }, [releaseMicrophone, flush, endClauses]);
+  }, [releaseMicrophone, flush, endClauses, meter]);
+  stopRef.current = stop;
   useEffect(() => stop, [stop]);
 
   const sendClause = useCallback(
@@ -152,6 +177,7 @@ export function GeminiDock({
           context,
           continues,
           endsSentence: clause.endsSentence,
+          liveSessionId: meter.sessionId(),
         },
       }).then(
         (result) => ({ source: clause.text, text: result.text, pair }),
@@ -162,7 +188,7 @@ export function GeminiDock({
       );
       void run.publisher.add(work);
     },
-    [translate],
+    [translate, meter],
   );
 
   const startClauses = useCallback(() => {
@@ -200,6 +226,22 @@ export function GeminiDock({
     const epoch = ++startEpoch.current;
     setStatus("connecting");
     setError("");
+    if (roomId) {
+      // Metered rooms open their billing session before asking for the microphone.
+      try {
+        await meter.begin();
+      } catch (e) {
+        if (epoch !== startEpoch.current) return;
+        running.current = false;
+        setStatus("error");
+        setError(e instanceof Error ? e.message : "เริ่มแปลไม่สำเร็จ กรุณาลองใหม่");
+        return;
+      }
+      if (!running.current || epoch !== startEpoch.current) {
+        meter.end();
+        return;
+      }
+    }
     let stream: MediaStream | undefined;
     let ctx: AudioContext | undefined;
     try {
@@ -241,6 +283,7 @@ export function GeminiDock({
         },
         onFatal: () => {
           running.current = false;
+          meter.end();
           endClauses();
           releaseMicrophone();
           flush(true);
@@ -290,6 +333,7 @@ export function GeminiDock({
         );
       liveSession.start();
     } catch {
+      meter.end();
       stream?.getTracks().forEach((track) => track.stop());
       if (ctx && ctx.state !== "closed") void ctx.close();
       if (epoch !== startEpoch.current) return;

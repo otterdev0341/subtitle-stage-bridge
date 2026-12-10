@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { assertLiveSession } from "./time-wallet.functions";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { clausePrompt, tidyClause } from "./clause-translation";
 
@@ -21,9 +22,11 @@ export const translateClause = createServerFn({ method: "POST" })
       context: z.array(z.string().max(600)).max(2),
       continues: z.boolean(),
       endsSentence: z.boolean(),
+      liveSessionId: z.string().uuid().optional(),
     }),
   )
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    await assertLiveSession(data.liveSessionId, context.userId);
     const key = process.env["GEMINI_API_KEY"];
     if (!key) throw new Error("ยังไม่ได้ตั้งค่าคีย์แปลภาษาบนเซิร์ฟเวอร์");
     const { system, user } = clausePrompt(data);
