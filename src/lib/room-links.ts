@@ -14,6 +14,15 @@ export function roomInviteUrl(origin: string, roomId: string, view: RoomLinkView
   }
   return new URL(roomPath(roomId, view), base.origin).href;
 }
+/** Shareable link: signed-in users are sent on to the room, guests enter the room PIN when the owner allows it. */
+export function joinPath(roomId: string, view: RoomLinkView): string {
+  return roomPath(roomId, view).replace(/^\/room\//, "/join/");
+}
+
+export function joinInviteUrl(origin: string, roomId: string, view: RoomLinkView): string {
+  return roomInviteUrl(origin, roomId, view).replace("/room/", "/join/");
+}
+
 export function parseRoomView(search: Record<string, unknown>): RoomLinkView {
   if (search["view"] === "source")
     return SOURCES.find((s) => s.letter === search["slot"])?.id ?? "presentation";

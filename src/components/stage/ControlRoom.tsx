@@ -9,7 +9,8 @@ import { defaultCaption, publishCaption, type CaptionTrack } from "@/lib/caption
 import { sceneIsDirty, takeScene } from "@/lib/program-state";
 import { reduceShowCommand, type ShowCommand } from "@/lib/show-controls";
 import { SOURCES, sourceTitle, emptyStreams, type SourceId } from "@/lib/sources";
-import { roomInviteUrl, roomPath, type RoomLinkView } from "@/lib/room-links";
+import { joinInviteUrl, roomPath, type RoomLinkView } from "@/lib/room-links";
+import { GuestAccessPanel } from "./GuestAccessPanel";
 import {
   ASPECT_PRESETS,
   ASPECT_GROUPS,
@@ -152,7 +153,7 @@ export function ControlRoom({ roomId }: { roomId: string }) {
   useShowKeyboard(onCommand, fullscreen, history.undo, history.redo, take);
   const copy = async (view: RoomLinkView) => {
     try {
-      await navigator.clipboard.writeText(roomInviteUrl(window.location.origin, roomId, view));
+      await navigator.clipboard.writeText(joinInviteUrl(window.location.origin, roomId, view));
       setNotice(`คัดลอกลิงก์ ${view === "presenter" ? "Presenter" : view} แล้ว`);
     } catch {
       setNotice("คัดลอกลิงก์ไม่สำเร็จ กรุณาเปิดลิงก์แล้วคัดลอกจากแถบที่อยู่");
@@ -396,7 +397,8 @@ export function ControlRoom({ roomId }: { roomId: string }) {
           <TabsContent value="links">
             <section className="control-card">
               <h2>ลิงก์ของห้องนี้</h2>
-              <p className="control-muted">ทุกลิงก์ต้องเข้าสู่ระบบก่อนเปิด · ส่งลิงก์ให้แต่ละเครื่องที่จะแชร์จอ</p>
+              <p className="control-muted">ส่งลิงก์ให้แต่ละเครื่องที่จะแชร์จอ</p>
+              <GuestAccessPanel roomId={roomId} />
               <ul className="control-link-list">
                 {SOURCES.map((s) => (
                   <li key={s.id}>
