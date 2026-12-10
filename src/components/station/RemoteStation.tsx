@@ -22,6 +22,7 @@ import {
 } from "@/lib/screen-crop";
 import { CroppedVideo } from "@/components/stage/CroppedVideo";
 import { roomInviteUrl } from "@/lib/room-links";
+import { MicStation } from "./MicStation";
 import { sourceInfo, type SourceId } from "@/lib/sources";
 
 export function RemoteStation({ roomId, role }: { roomId: string; role: SourceId }) {
@@ -359,6 +360,10 @@ export function RemoteStation({ roomId, role }: { roomId: string; role: SourceId
             </Button>
           </div>
         </div>
+        <details className="sender-mic">
+          <summary>ส่งเสียงไมค์เครื่องนี้ไปแปลด้วย (เมื่อผู้พูดอยู่ที่เครื่องนี้)</summary>
+          <MicStation roomId={roomId} compact />
+        </details>
       </div>
       <footer className="relay-station-footer">
         <span>จอ {sourceInfo(role).letter}</span>
