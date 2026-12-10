@@ -202,10 +202,18 @@ export function PresentMode({ roomId }: { roomId: string }) {
         <Link to="/rooms" className="control-brand" title="กลับไปห้องของฉัน">
           live <span>relay</span>
         </Link>
-        <strong>{sync.roomName || `ห้อง ${roomId.slice(0, 8)}`}</strong>
+        <strong>
+          {sync.roomName || `ห้อง ${roomId.slice(0, 8)}`}
+          <span className="present-mode-tag">Meeting</span>
+        </strong>
         <Button asChild variant="ghost" size="sm">
-          <Link to="/room/$roomId" params={{ roomId }} search={{ view: "director" }}>
-            <Settings2 size={15} /> โหมดควบคุมขั้นสูง
+          <Link
+            to="/room/$roomId"
+            params={{ roomId }}
+            search={{ view: "director" }}
+            title="Stage: หลาย Deck, Preview/Program และ TAKE"
+          >
+            <Settings2 size={15} /> ไปโหมด Stage
           </Link>
         </Button>
         <WalletBadge wallet={wallet.wallet} error={wallet.error} onRedeem={wallet.redeem} />
@@ -214,7 +222,9 @@ export function PresentMode({ roomId }: { roomId: string }) {
 
       {!live ? (
         <section className="present-start" aria-labelledby="present-start-title">
-          <h1 id="present-start-title">นำเสนอพร้อมซับแปลภาษา</h1>
+          <h1 id="present-start-title">
+            <span className="present-step">1</span> ขึ้นจอโปรเจคเตอร์
+          </h1>
           <ol>
             <li>
               ต่อโน้ตบุ๊กกับโปรเจคเตอร์แบบ <b>ขยายจอ (Extend)</b> ไม่ใช่จอซ้ำ (Mirror)
@@ -240,6 +250,7 @@ export function PresentMode({ roomId }: { roomId: string }) {
       ) : (
         <section className="present-live" aria-label="ควบคุมการนำเสนอ">
           <div className="present-bar" role="toolbar" aria-label="เลย์เอาต์และจอ">
+            <span className="present-live-pill">● กำลังนำเสนอ</span>
             {SIMPLE_LAYOUTS.map((l) => (
               <Button
                 key={l.id}
@@ -297,7 +308,9 @@ export function PresentMode({ roomId }: { roomId: string }) {
       )}
 
       <section className="present-translate" aria-label="แปลภาษา">
-        <h2>แปลภาษาจากไมค์เครื่องนี้</h2>
+        <h2>
+          <span className="present-step">2</span> แปลเสียงเป็นซับ
+        </h2>
         <GeminiDock
           roomId={roomId}
           onWallet={wallet.setWallet}

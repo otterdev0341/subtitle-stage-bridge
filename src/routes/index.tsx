@@ -19,7 +19,7 @@ export const Route = createFileRoute("/")({
 
 const STEPS = [
   { icon: RadioTower, title: "สร้างห้อง", text: "ห้องและการจัดเวทีจำไว้ในบัญชี เปิดจากเครื่องไหนก็ได้" },
-  { icon: MonitorUp, title: "ส่งลิงก์แชร์จอ", text: "ส่งลิงก์ A–E ให้แต่ละเครื่อง เลือกจอและครอปเฉพาะส่วนที่ต้องการ" },
+  { icon: MonitorUp, title: "ส่งลิงก์แชร์จอ", text: "ส่งลิงก์ Deck 1–7 ให้แต่ละเครื่อง เลือกจอและครอปเฉพาะส่วนที่ต้องการ" },
   { icon: Languages, title: "แปลสด", text: "เลือกภาษาและคำศัพท์เฉพาะ เสียงพูดกลายเป็นซับบนจอทันที" },
   { icon: Presentation, title: "เปิด Presenter", text: "ลิงก์ Presenter แสดงเวทีเต็มจอบนโปรเจกเตอร์" },
 ];

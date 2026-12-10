@@ -38,7 +38,7 @@ describe("Preview and Program", () => {
     draft.layers.presentation.x = 40;
     expect(taken.layers.presentation.x).toBe(20);
   });
-  it("selection never makes a pending scene and old A/B layouts migrate with hidden C-E", () => {
+  it("selection never makes a pending scene and old layouts migrate with the extra decks hidden", () => {
     const original = defaultLayout();
     const selected = { ...original, activeLayer: "source-e" as const };
     expect(sceneIsDirty(original, selected)).toBe(false);
@@ -47,7 +47,10 @@ describe("Preview and Program", () => {
     const migrated = normalizeLayout(old);
     expect(migrated.layers["source-c"].visible).toBe(false);
     expect(migrated.layers.presentation).toEqual(original.layers.presentation);
-    expect(Object.keys(applyTemplate(migrated, BUILT_IN_TEMPLATES.at(-1)!).layers)).toHaveLength(5);
+    const five = applyTemplate(migrated, BUILT_IN_TEMPLATES.at(-1)!);
+    expect(Object.keys(five.layers)).toHaveLength(7);
+    expect(five.layers["source-f"].visible).toBe(false);
+    expect(five.layers["source-g"].visible).toBe(false);
   });
 });
 describe("caption presentation", () => {

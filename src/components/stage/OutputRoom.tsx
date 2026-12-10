@@ -84,7 +84,7 @@ export function OutputRoom({ roomId, presenter }: { roomId: string; presenter: b
         />
       ) : (
         <div className="control-output-wait" role="status">
-          รอ Program จาก Control Room…
+          รอ Program จากหน้า Stage…
         </div>
       )}
       {!presenter && (
@@ -99,9 +99,9 @@ export function OutputRoom({ roomId, presenter }: { roomId: string; presenter: b
             <Button variant="outline" onClick={() => setHelp((value) => !value)}>
               ปุ่มลัด · ?
             </Button>
-            <a href={roomPath(roomId, "director")}>กลับ Control Room</a>
+            <a href={roomPath(roomId, "director")}>กลับหน้า Stage</a>
           </div>
-          {session.commandPending && <p role="status">กำลังรอ Control Room ยืนยัน…</p>}
+          {session.commandPending && <p role="status">กำลังรอหน้า Stage ยืนยัน…</p>}
           {session.error && <p role="alert">{session.error}</p>}
           {help && (
             <p>

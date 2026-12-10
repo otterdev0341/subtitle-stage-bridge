@@ -92,8 +92,8 @@ function MyRooms() {
     }}><Power size={14} />{room.is_open ? "ปิดห้อง" : "เปิดห้อง"}</Button>
     <Button size="icon" variant="ghost" title="เปลี่ยนชื่อ" aria-label={`เปลี่ยนชื่อ ${room.name}`} onClick={() => { setEditing(room.id); setEditName(room.name); }}><Pencil size={15} /></Button>
     <Button size="icon" variant="ghost" title="ลบห้อง" aria-label={`ลบห้อง ${room.name}`} disabled={remove.isPending} onClick={() => window.confirm(`ลบห้อง "${room.name}"?`) && remove.mutate(room.id)}><Trash2 size={15} /></Button>
-    <Button asChild size="icon" variant="ghost" title="โหมดควบคุมขั้นสูง" aria-label={`โหมดควบคุมขั้นสูง ${room.name}`}><Link to="/room/$roomId" params={{ roomId: room.id }} search={{ view: "director" }}><ArrowUpRight size={15} /></Link></Button>
-    <Button asChild size="sm" title="เริ่มนำเสนอจากเครื่องนี้" aria-label={`เริ่มนำเสนอ ${room.name}`}><Link to="/room/$roomId" params={{ roomId: room.id }} search={{ view: "present" }}><Play size={14} /> นำเสนอ</Link></Button>
+    <Button asChild size="sm" variant="outline" title="Stage: หลาย Deck, Preview/Program และ TAKE" aria-label={`เปิดโหมด Stage ${room.name}`}><Link to="/room/$roomId" params={{ roomId: room.id }} search={{ view: "director" }}><ArrowUpRight size={14} /> Stage</Link></Button>
+    <Button asChild size="sm" title="Meeting: นำเสนอจากเครื่องนี้พร้อมซับแปล" aria-label={`เปิดโหมด Meeting ${room.name}`}><Link to="/room/$roomId" params={{ roomId: room.id }} search={{ view: "present" }}><Play size={14} /> Meeting</Link></Button>
   </div>;
   const roomName = (room: RoomRow) => editing === room.id ? <form className="rooms-rename" onSubmit={(e) => {
     e.preventDefault();

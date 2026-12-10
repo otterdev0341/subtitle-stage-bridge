@@ -254,7 +254,7 @@
 }
 .control-source-strip {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
   gap: 10px;
   margin: 16px 0;
 }
@@ -1103,20 +1103,12 @@
 .control-res-group button.is-active { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
 
 /* ---------- Simple (single-computer) present mode ---------- */
-.present-mode { display: grid; gap: 20px; max-width: 1180px; margin: 0 auto; padding: 16px 20px 48px; }
-.present-header { display: flex; align-items: center; gap: 16px; }
-.present-header > strong { flex: 1; font-size: 16px; }
-.present-start { display: grid; justify-items: start; gap: 16px; padding: 28px; border: 1px solid var(--border); border-radius: var(--radius-lg, 12px); background: var(--card); }
-.present-start h1 { margin: 0; font-size: 26px; font-weight: 700; }
 .present-start ol { margin: 0; padding-left: 1.3em; display: grid; gap: 8px; line-height: 1.55; }
 .present-hint { margin: 0; font-size: 13px; color: var(--muted-foreground); }
-.present-live { display: grid; gap: 12px; }
 .present-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; position: sticky; top: 0; z-index: 30; padding: 8px 0; background: var(--background); }
 .present-bar kbd { margin-left: 4px; padding: 0 5px; border: 1px solid currentColor; border-radius: 4px; font-size: 11px; opacity: 0.7; }
 .present-bar-spacer { flex: 1; }
 .present-warn { margin: 0; display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: var(--radius-md); background: oklch(0.95 0.06 85); color: oklch(0.35 0.08 70); font-size: 14px; }
-.present-translate { display: grid; gap: 4px; padding: 20px; border: 1px solid var(--border); border-radius: var(--radius-lg, 12px); }
-.present-translate h2 { margin: 0; font-size: 16px; font-weight: 700; }
 
 /* The projector picture: slides plus a caption strip that never covers them. */
 .present-proj { position: relative; display: grid; overflow: hidden; container-type: size; background: #000; color: #fff; }
@@ -1221,3 +1213,34 @@
 .wallet-credit { flex: 0 0 auto; }
 .wallet-org-note { font-size: .85rem; color: var(--muted-foreground); }
 .wallet-org-note a { text-decoration: underline; }
+.control-source-tabs button { gap: 6px; }
+.control-deck-standby-preview { width: 100%; height: 100%; object-fit: cover; opacity: 0.85; }
+.control-deck-standby { margin-top: 16px; padding: 12px 14px; border: 1px dashed color-mix(in oklab, currentColor 25%, transparent); border-radius: 8px; }
+.control-deck-standby legend { padding: 0 6px; font-weight: 600; }
+.control-file-button { position: relative; display: inline-flex; align-items: center; height: 36px; padding: 0 14px; border-radius: 6px; border: 1px solid var(--border, #c9d6cd); cursor: pointer; font-size: 0.875rem; }
+.control-file-button input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.control-file-button:focus-within { outline: 2px solid var(--ring, #4bafff); }
+
+/* Meeting mode: a narrow two-column desk. Step 1 (projector) on the left, step 2 (translation) on the right. */
+.present-mode { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(320px, 1fr); gap: 16px 20px; align-items: start; max-width: 1080px; margin: 0 auto; padding: 16px 20px 48px; }
+.present-header { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.present-header > strong { flex: 1; display: inline-flex; align-items: center; gap: 8px; font-size: 16px; }
+.present-mode-tag { padding: 2px 8px; border-radius: 999px; background: color-mix(in oklab, var(--primary) 14%, transparent); color: var(--primary); font-size: 12px; font-weight: 600; }
+.present-step { display: inline-grid; place-items: center; width: 26px; height: 26px; margin-right: 6px; border-radius: 999px; background: var(--primary); color: var(--primary-foreground); font-size: 14px; font-weight: 700; vertical-align: middle; }
+.present-start { display: grid; justify-items: start; gap: 14px; padding: 22px; border: 1px solid var(--border); border-radius: var(--radius-lg, 12px); background: var(--card); }
+.present-start h1 { margin: 0; font-size: 19px; font-weight: 700; }
+.present-start ol { font-size: 14px; }
+.present-live { display: contents; }
+.present-live > .present-bar, .present-live > .present-warn { grid-column: 1 / -1; }
+.present-live-pill { padding: 4px 10px; border-radius: 999px; background: #dc2626; color: #fff; font-size: 12px; font-weight: 700; }
+.present-bar button { height: 34px; padding: 0 10px; gap: 6px; }
+.present-translate { display: grid; gap: 4px; padding: 20px; border: 1px solid var(--border); border-radius: var(--radius-lg, 12px); background: var(--card); }
+.present-translate h2 { margin: 0; font-size: 19px; font-weight: 700; }
+.present-translate .control-lang-row { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); margin-bottom: 0; }
+.present-translate .control-lang-row label { min-width: 0; }
+.present-translate select { width: 100%; max-width: 100%; height: 38px; padding: 0 10px; border: 1px solid var(--border); border-radius: var(--radius-md, 8px); background: var(--background); }
+.control-gemini-more { border-top: 1px solid var(--border); padding-top: 10px; }
+.control-gemini-more > summary { cursor: pointer; font-size: 14px; font-weight: 600; }
+.control-gemini-more[open] > summary { margin-bottom: 10px; }
+.control-gemini-more > label + label { margin-top: 10px; }
+@media (max-width: 860px) { .present-mode { grid-template-columns: minmax(0, 1fr); } }

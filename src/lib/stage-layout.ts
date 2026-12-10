@@ -37,7 +37,10 @@ export type StageLayout = {
   hold: { id: HoldSlideId; target: HoldTarget } | null;
   holdTexts: HoldTexts;
   transition: TransitionKind;
-  holdImages?: Partial<Record<HoldSlideId, string>>;
+  /** Break-slide images by slide id, plus each deck's own standby image keyed by deck id. */
+  holdImages?: Partial<Record<HoldSlideId | LayerName, string>>;
+  /** Decks currently showing their standby image on LIVE instead of the incoming feed. */
+  deckStandby?: Partial<Record<LayerName, boolean>>;
   arrangement?: Arrangement;
   split?: number;
   splitSwap?: boolean;
@@ -64,6 +67,7 @@ export type StageTemplate = {
     | "activeLayer"
     | "transition"
     | "holdImages"
+    | "deckStandby"
     | "quickSlots"
     | "blackout"
     | "captions"
@@ -72,7 +76,12 @@ export type StageTemplate = {
 
 export const MIN_SIZE = 8;
 export const ASPECT_GROUPS = ["แนวนอน", "อื่น ๆ", "แนวตั้ง / สี่เหลี่ยม"] as const;
-export const ASPECT_PRESETS: Array<{ label: string; w: number; h: number; group: (typeof ASPECT_GROUPS)[number] }> = [
+export const ASPECT_PRESETS: Array<{
+  label: string;
+  w: number;
+  h: number;
+  group: (typeof ASPECT_GROUPS)[number];
+}> = [
   { label: "720p · 1280×720", w: 1280, h: 720, group: "แนวนอน" },
   { label: "1080p · 1920×1080", w: 1920, h: 1080, group: "แนวนอน" },
   { label: "1440p · 2560×1440", w: 2560, h: 1440, group: "แนวนอน" },
@@ -206,14 +215,14 @@ export const BUILT_IN_TEMPLATES: StageTemplate[] = [
 
 BUILT_IN_TEMPLATES.push({
   id: "builtin-five",
-  name: "5 จอ · 2 บน / 3 ล่าง",
+  name: "5 Deck · 2 บน / 3 ล่าง",
   builtIn: true,
   layout: {
     aspect: { w: 1920, h: 1080 },
     fontScale: 50,
     layers: normalizeLayers(
       Object.fromEntries(
-        SOURCES.map((source, i) => [
+        SOURCES.slice(0, 5).map((source, i) => [
           source.id,
           rect(
             i < 2 ? i * 50 : (i - 2) * (100 / 3),
@@ -422,4 +431,15 @@ export function clampToRegion(r: LayerRect, region: Region, keepRatio = !!r.lock
   const x = clamp(r.x, region.x, region.x + region.width - width);
   const y = clamp(r.y, region.y, region.y + region.height - height);
   return { ...r, x, y, width, height };
+}
+
+/** A deck shows its standby image when the operator parks it, or when its feed is missing. */
+export function deckStandbyImage(
+  layout: Pick<StageLayout, "holdImages" | "deckStandby">,
+  deck: LayerName,
+  hasFeed: boolean,
+): string | undefined {
+  const image = layout.holdImages?.[deck];
+  if (!image) return undefined;
+  return layout.deckStandby?.[deck] || !hasFeed ? image : undefined;
 }
