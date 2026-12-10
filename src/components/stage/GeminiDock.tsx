@@ -3,6 +3,10 @@ import { ArrowLeftRight, Mic, MicOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useServerFn } from "@tanstack/react-start";
 import { createGeminiLiveToken } from "@/lib/gemini-live.functions";
+import { translateClause } from "@/lib/clause-translation.functions";
+import { ClauseCommitter, type Clause } from "@/lib/clause-commit";
+import { InOrderPublisher, rollingLine } from "@/lib/clause-translation";
+import { resolveDirection, type Pair } from "@/lib/flex-direction";
 import { LANGUAGES, swapLanguages, translationPrompt } from "@/lib/gemini-live";
 import { GeminiSession, type GeminiStatus } from "@/lib/gemini-session";
 import type { TranslationSettings } from "@/lib/account-sync";
@@ -20,11 +24,21 @@ function toBase64Pcm(input: Float32Array): string {
   }
   const bytes = new Uint8Array(pcm.buffer);
   let bin = "";
-  for (let i = 0; i < bytes.length; i += 8192) bin += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  for (let i = 0; i < bytes.length; i += 8192)
+    bin += String.fromCharCode(...bytes.subarray(i, i + 8192));
   return btoa(bin);
 }
 
-
+export type TranslateMode = "classic" | "clause";
+const MODE_KEY = "relay-translate-mode";
+const readMode = (): TranslateMode => {
+  try {
+    return localStorage.getItem(MODE_KEY) === "clause" ? "clause" : "classic";
+  } catch {
+    return "classic";
+  }
+};
+type Shown = { source: string; text: string; pair: Pair };
 
 /**
  * Live translation: the Control Room microphone streams to Gemini Live and the
@@ -44,6 +58,18 @@ export function GeminiDock({
   ready?: boolean;
 }) {
   const getToken = useServerFn(createGeminiLiveToken);
+  const translate = useServerFn(translateClause);
+  const [mode, setMode] = useState<TranslateMode>(readMode);
+  const clauseRun = useRef<{
+    committer: ClauseCommitter;
+    publisher: InOrderPublisher<Shown>;
+    timer: ReturnType<typeof setInterval>;
+    pair: Pair | null;
+    context: string[];
+    endedSentence: boolean;
+    src: string[];
+    out: string[];
+  } | null>(null);
   const [status, setStatus] = useState<GeminiStatus>("idle");
   const [error, setError] = useState("");
   const [heard, setHeard] = useState("");
@@ -79,8 +105,18 @@ export function GeminiDock({
     audio.current = null;
   }, []);
 
+  const endClauses = useCallback(() => {
+    const run = clauseRun.current;
+    if (!run) return;
+    clearInterval(run.timer);
+    run.publisher.reset();
+    run.committer.reset();
+    clauseRun.current = null;
+  }, []);
+
   const stop = useCallback(() => {
     running.current = false;
+    endClauses();
     startEpoch.current++;
     session.current?.stop();
     session.current = null;
@@ -88,8 +124,75 @@ export function GeminiDock({
     flush(true);
     setError("");
     setStatus("idle");
-  }, [releaseMicrophone, flush]);
+  }, [releaseMicrophone, flush, endClauses]);
   useEffect(() => stop, [stop]);
+
+  const sendClause = useCallback(
+    (clause: Clause) => {
+      const run = clauseRun.current;
+      if (!run) return;
+      const settings = settingsRef.current;
+      const pair = resolveDirection(
+        clause.text,
+        { source: settings.source, target: settings.target },
+        run.pair,
+      );
+      const switched = !!run.pair && run.pair.source !== pair.source;
+      run.pair = pair;
+      const continues = !run.endedSentence && !switched;
+      const context = switched ? [] : run.context.slice(-2);
+      run.context = [...context, clause.text].slice(-2);
+      run.endedSentence = clause.endsSentence;
+      const work = translate({
+        data: {
+          text: clause.text.slice(0, 600),
+          source: pair.source,
+          target: pair.target,
+          glossary: settings.glossary,
+          context,
+          continues,
+          endsSentence: clause.endsSentence,
+        },
+      }).then(
+        (result) => ({ source: clause.text, text: result.text, pair }),
+        () => {
+          setError("แปลบางวลีไม่สำเร็จ ระบบจะแปลวลีถัดไปต่อ");
+          return null;
+        },
+      );
+      void run.publisher.add(work);
+    },
+    [translate],
+  );
+
+  const startClauses = useCallback(() => {
+    endClauses();
+    const committer = new ClauseCommitter();
+    const publisher = new InOrderPublisher<Shown>((shown) => {
+      const run = clauseRun.current;
+      if (!run) return;
+      // A new language direction starts a fresh caption line with its own label.
+      const fresh = run.out.length > 0 && run.pair?.target !== shown.pair.target;
+      run.out = rollingLine(fresh ? [] : run.out, shown.text);
+      run.src = rollingLine(fresh ? [] : run.src, shown.source);
+      setLine(run.out.join(" "));
+      setError("");
+      publishRef.current(run.src.join(" "), run.out.join(" "));
+    });
+    const timer = setInterval(() => {
+      for (const clause of committer.tick(Date.now())) sendClause(clause);
+    }, 200);
+    clauseRun.current = {
+      committer,
+      publisher,
+      timer,
+      pair: null,
+      context: [],
+      endedSentence: true,
+      src: [],
+      out: [],
+    };
+  }, [endClauses, sendClause]);
 
   const start = async () => {
     if (running.current || !ready) return;
@@ -110,7 +213,11 @@ export function GeminiDock({
       ctx = new AudioContext({ sampleRate: 16000 });
       audio.current = { ctx, stream };
       const url = URL.createObjectURL(new Blob([WORKLET], { type: "application/javascript" }));
-      try { await ctx.audioWorklet.addModule(url); } finally { URL.revokeObjectURL(url); }
+      try {
+        await ctx.audioWorklet.addModule(url);
+      } finally {
+        URL.revokeObjectURL(url);
+      }
       if (!running.current || epoch !== startEpoch.current) return;
       const node = new AudioWorkletNode(ctx, "pcm-capture");
       // A silent destination keeps the worklet processing without microphone feedback.
@@ -122,15 +229,41 @@ export function GeminiDock({
       if (!running.current || epoch !== startEpoch.current) return;
       const liveSession = new GeminiSession({
         getToken,
-        prompt: () => translationPrompt(settingsRef.current.source, settingsRef.current.target, settingsRef.current.glossary),
-        onState: (next, message) => { setStatus(next); setError(message); },
-        onFatal: () => { running.current = false; releaseMicrophone(); flush(true); },
+        prompt: () =>
+          translationPrompt(
+            settingsRef.current.source,
+            settingsRef.current.target,
+            settingsRef.current.glossary,
+          ),
+        onState: (next, message) => {
+          setStatus(next);
+          setError(message);
+        },
+        onFatal: () => {
+          running.current = false;
+          endClauses();
+          releaseMicrophone();
+          flush(true);
+        },
         onMessage: (msg) => {
           const sc = msg.serverContent;
           if (!sc) return;
           if (sc.inputTranscription?.text) {
             buf.current.src += sc.inputTranscription.text;
-            setHeard(buf.current.src);
+            setHeard(buf.current.src.slice(-300));
+            const run = clauseRun.current;
+            if (run)
+              for (const clause of run.committer.push(sc.inputTranscription.text, Date.now()))
+                sendClause(clause);
+          }
+          if (clauseRun.current) {
+            // Clause mode captions come from text translation; the spoken output is ignored.
+            if (sc.turnComplete) {
+              for (const clause of clauseRun.current.committer.flush(Date.now()))
+                sendClause(clause);
+              buf.current.src = "";
+            }
+            return;
           }
           if (sc.outputTranscription?.text) {
             buf.current.out += sc.outputTranscription.text;
@@ -141,13 +274,20 @@ export function GeminiDock({
         },
       });
       session.current = liveSession;
-      node.port.onmessage = (event: MessageEvent<Float32Array>) => liveSession.sendAudio(toBase64Pcm(event.data));
-      for (const track of stream.getAudioTracks()) track.addEventListener("ended", () => {
-        if (!running.current || epoch !== startEpoch.current) return;
-        stop();
-        setStatus("error");
-        setError("ไมโครโฟนหยุดทำงาน กรุณาเชื่อมต่อไมค์แล้วเริ่มใหม่");
-      }, { once: true });
+      if (mode === "clause") startClauses();
+      node.port.onmessage = (event: MessageEvent<Float32Array>) =>
+        liveSession.sendAudio(toBase64Pcm(event.data));
+      for (const track of stream.getAudioTracks())
+        track.addEventListener(
+          "ended",
+          () => {
+            if (!running.current || epoch !== startEpoch.current) return;
+            stop();
+            setStatus("error");
+            setError("ไมโครโฟนหยุดทำงาน กรุณาเชื่อมต่อไมค์แล้วเริ่มใหม่");
+          },
+          { once: true },
+        );
       liveSession.start();
     } catch {
       stream?.getTracks().forEach((track) => track.stop());
@@ -167,15 +307,32 @@ export function GeminiDock({
     onSettings(next);
     if (running.current) {
       flush(true);
-      session.current?.restart();
+      if (clauseRun.current) {
+        clauseRun.current.pair = null;
+        clauseRun.current.context = [];
+      } else session.current?.restart();
     }
   }, [onSettings, flush]);
   useEffect(() => {
     if (!active || !ready) return;
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
-      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
-      if ((e.key === "s" || e.key === "S") && !e.metaKey && !e.ctrlKey && !e.altKey && !e.repeat && !e.isComposing) {
+      if (
+        t &&
+        (t.tagName === "INPUT" ||
+          t.tagName === "TEXTAREA" ||
+          t.tagName === "SELECT" ||
+          t.isContentEditable)
+      )
+        return;
+      if (
+        (e.key === "s" || e.key === "S") &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !e.altKey &&
+        !e.repeat &&
+        !e.isComposing
+      ) {
         e.preventDefault();
         swap();
       }
@@ -188,17 +345,42 @@ export function GeminiDock({
       <div className="control-lang-row">
         <label>
           ภาษาที่พูด
-          <select disabled={live || !ready} value={settings.source} onChange={(e) => onSettings({ ...settings, source: e.target.value })}>
-            {LANGUAGES.map((l) => <option key={l.code} value={l.code}>{l.label}</option>)}
+          <select
+            disabled={live || !ready}
+            value={settings.source}
+            onChange={(e) => onSettings({ ...settings, source: e.target.value })}
+          >
+            {LANGUAGES.map((l) => (
+              <option key={l.code} value={l.code}>
+                {l.label}
+              </option>
+            ))}
           </select>
         </label>
-        <Button disabled={!ready} type="button" variant="outline" size="icon" className="control-lang-swap" onClick={swap} aria-label="สลับภาษา (S)" title="สลับภาษา (S)">
+        <Button
+          disabled={!ready}
+          type="button"
+          variant="outline"
+          size="icon"
+          className="control-lang-swap"
+          onClick={swap}
+          aria-label="สลับภาษา (S)"
+          title="สลับภาษา (S)"
+        >
           <ArrowLeftRight size={18} />
         </Button>
         <label>
           แปลเป็น
-          <select disabled={live || !ready} value={settings.target} onChange={(e) => onSettings({ ...settings, target: e.target.value })}>
-            {LANGUAGES.map((l) => <option key={l.code} value={l.code}>{l.label}</option>)}
+          <select
+            disabled={live || !ready}
+            value={settings.target}
+            onChange={(e) => onSettings({ ...settings, target: e.target.value })}
+          >
+            {LANGUAGES.map((l) => (
+              <option key={l.code} value={l.code}>
+                {l.label}
+              </option>
+            ))}
           </select>
         </label>
       </div>
@@ -213,6 +395,23 @@ export function GeminiDock({
           placeholder={"บอทน้อย = Botnoi\nสมชาย ใจดี = Somchai Jaidee"}
         />
       </label>
+      <label className="control-gemini-mode">
+        <input
+          type="checkbox"
+          disabled={live || !ready}
+          checked={mode === "clause"}
+          onChange={(e) => {
+            const next: TranslateMode = e.target.checked ? "clause" : "classic";
+            setMode(next);
+            try {
+              localStorage.setItem(MODE_KEY, next);
+            } catch {
+              // Not remembered; the choice still applies to this run.
+            }
+          }}
+        />
+        แปลทีละวลี (ทดลอง): ซับเร็วขึ้น และสลับภาษาให้เองเมื่อผู้พูดเปลี่ยนภาษา
+      </label>
       <div className="control-actions">
         {live ? (
           <Button variant="destructive" onClick={stop}>
@@ -224,14 +423,32 @@ export function GeminiDock({
           </Button>
         )}
         <span className={`control-gemini-status is-${status}`}>
-          {status === "live" ? "กำลังแปลสด" : status === "reconnecting" ? "กำลังเชื่อมต่อใหม่…" : status === "connecting" ? "กำลังเชื่อมต่อ…" : status === "error" ? "มีปัญหา" : "ยังไม่เริ่ม"}
+          {status === "live"
+            ? "กำลังแปลสด"
+            : status === "reconnecting"
+              ? "กำลังเชื่อมต่อใหม่…"
+              : status === "connecting"
+                ? "กำลังเชื่อมต่อ…"
+                : status === "error"
+                  ? "มีปัญหา"
+                  : "ยังไม่เริ่ม"}
         </span>
       </div>
-      {error && <p className="control-error" role="status">{error}</p>}
+      {error && (
+        <p className="control-error" role="status">
+          {error}
+        </p>
+      )}
       {(heard || line) && (
         <div className="control-gemini-live">
-          <p><small>ได้ยิน</small>{heard || "…"}</p>
-          <p><small>คำแปล</small>{line || "…"}</p>
+          <p>
+            <small>ได้ยิน</small>
+            {heard || "…"}
+          </p>
+          <p>
+            <small>คำแปล</small>
+            {line || "…"}
+          </p>
         </div>
       )}
     </section>
