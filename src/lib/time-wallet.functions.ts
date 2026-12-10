@@ -2,6 +2,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Json } from "@/integrations/supabase/types";
+import { monthRange, quotaReached } from "./org-wallet";
+import { spendOrgTime } from "./org.functions";
 import {
   GRACE_SECONDS,
   STALE_SESSION_MS,
@@ -23,6 +25,8 @@ export const WALLET_ERRORS = {
   empty: "เวลาของห้องนี้หมดแล้ว กรุณาเติมโค้ดใช้งานก่อนเริ่มแปล",
   noSession: "การแปลของห้องนี้หยุดแล้ว กรุณากดเริ่มแปลใหม่",
   notAdmin: "เฉพาะผู้ดูแลองค์กรเท่านั้นที่สร้างโค้ดได้",
+  reopenEmpty: "เวลาของห้องนี้หมดแล้ว กรุณาเติมโค้ดใช้งานก่อนเปิดห้อง",
+  quota: "แผนกของห้องนี้ใช้เวลาครบโควตาเดือนนี้แล้ว กรุณาติดต่อผู้ดูแลองค์กร",
   failed: "ทำรายการไม่สำเร็จ กรุณาลองใหม่",
 } as const;
 
@@ -173,9 +177,10 @@ export const startLiveSession = createServerFn({ method: "POST" })
   .inputValidator(z.object({ roomId: z.string().uuid() }))
   .handler(async ({ data, context }) => {
     const db = await admin();
-    await ownedRoom(db, data.roomId, context.userId);
+    const room = await ownedRoom(db, data.roomId, context.userId);
     const wallet = await roomWallet(db, data.roomId);
     if (!wallet.canGoLive) throw new Error(WALLET_ERRORS.empty);
+    if (room.department_id) await checkDepartmentQuota(db, room.department_id);
     // One live session per room: a tab that reloads replaces its old session.
     await db
       .from("live_sessions")
@@ -199,6 +204,29 @@ export const startLiveSession = createServerFn({ method: "POST" })
     });
     return { sessionId: session.id, wallet };
   });
+
+/** Enterprise departments may carry a monthly quota; reaching it blocks new live sessions, not running ones. */
+async function checkDepartmentQuota(db: Admin, departmentId: string) {
+  const { data: dept } = await db
+    .from("departments")
+    .select("monthly_quota_seconds")
+    .eq("id", departmentId)
+    .maybeSingle();
+  if (dept?.monthly_quota_seconds == null) return;
+  const month = monthRange(Date.now());
+  const { data: rows, error } = await db
+    .from("time_ledger")
+    .select("delta_seconds")
+    .eq("department_id", departmentId)
+    .eq("kind", "usage")
+    .gte("created_at", new Date(month.from).toISOString());
+  if (error) {
+    console.error("department usage read", error);
+    throw new Error(WALLET_ERRORS.failed);
+  }
+  const used = (rows ?? []).reduce((sum, r) => sum - r.delta_seconds, 0);
+  if (quotaReached(dept.monthly_quota_seconds, used)) throw new Error(WALLET_ERRORS.quota);
+}
 
 async function billSession(db: Admin, sessionId: string, userId: string, end: boolean) {
   const { data: s, error } = await db
@@ -291,7 +319,10 @@ export async function assertLiveSession(sessionId: string | undefined, userId: s
   await ownedRoom(db, s.room_id, userId);
 }
 
-/** Creates usage codes for an organization. The plain codes are returned once and only their hashes are stored. */
+/**
+ * Creates usage codes for an organization, paid from the org wallet so codes can never hand out
+ * more time than was purchased. The plain codes are returned once and only their hashes are stored.
+ */
 export const generateUsageCodes = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(
@@ -320,6 +351,10 @@ export const generateUsageCodes = createServerFn({ method: "POST" })
     }
     if (!member.data || !["owner", "admin"].includes(member.data.role))
       throw new Error(WALLET_ERRORS.notAdmin);
+    await spendOrgTime(db, data.orgId, data.count * data.minutes * 60, {
+      actor_id: context.userId,
+      note: `codes:${data.count}x${data.minutes}m`,
+    });
     const codes = Array.from({ length: data.count }, () => generateUsageCode());
     const rows = await Promise.all(
       codes.map(async (code) => ({
@@ -333,6 +368,15 @@ export const generateUsageCodes = createServerFn({ method: "POST" })
     const { error } = await db.from("usage_codes").insert(rows);
     if (error) {
       console.error("code insert", error);
+      // Give the time back so a failed batch costs nothing.
+      await db.from("time_ledger").insert({
+        org_id: data.orgId,
+        room_id: null,
+        delta_seconds: data.count * data.minutes * 60,
+        kind: "adjust",
+        actor_id: context.userId,
+        note: "refund:codes_failed",
+      });
       throw new Error(WALLET_ERRORS.failed);
     }
     await audit(db, {
@@ -342,4 +386,29 @@ export const generateUsageCodes = createServerFn({ method: "POST" })
       detail: { count: data.count, minutes: data.minutes, valid_days: data.validDays },
     });
     return { codes, minutes: data.minutes, validDays: data.validDays };
+  });
+
+/**
+ * Opens or closes a room for its owner. While billing is enforced a room with no time left
+ * cannot be reopened, so its presentation links stay off until a code is added.
+ */
+export const setRoomOpenChecked = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(z.object({ roomId: z.string().uuid(), open: z.boolean() }))
+  .handler(async ({ data, context }) => {
+    const db = await admin();
+    await ownedRoom(db, data.roomId, context.userId);
+    if (data.open) {
+      const wallet = await roomWallet(db, data.roomId);
+      if (!wallet.canGoLive) throw new Error(WALLET_ERRORS.reopenEmpty);
+    }
+    const { error } = await db
+      .from("rooms")
+      .update({ is_open: data.open, updated_at: new Date().toISOString() })
+      .eq("id", data.roomId);
+    if (error) {
+      console.error("room open update", error);
+      throw new Error(WALLET_ERRORS.failed);
+    }
+    return { ok: true };
   });

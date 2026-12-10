@@ -13,6 +13,8 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as AuthenticatedOrgRouteImport } from './routes/_authenticated/org'
+import { Route as AuthenticatedOrgJoinRouteImport } from './routes/_authenticated/org-join'
 import { Route as AuthenticatedRoomsRouteImport } from './routes/_authenticated/rooms'
 import { Route as JoinRoomIdRouteImport } from './routes/join.$roomId'
 import { Route as AuthenticatedRoomRoomIdRouteImport } from './routes/_authenticated/room.$roomId'
@@ -36,6 +38,16 @@ const ResetPasswordRoute = ResetPasswordRouteImport.update({
   path: '/reset-password',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedOrgRoute = AuthenticatedOrgRouteImport.update({
+  id: '/org',
+  path: '/org',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedOrgJoinRoute = AuthenticatedOrgJoinRouteImport.update({
+  id: '/org-join',
+  path: '/org-join',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedRoomsRoute = AuthenticatedRoomsRouteImport.update({
   id: '/rooms',
   path: '/rooms',
@@ -56,6 +68,8 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/org': typeof AuthenticatedOrgRoute
+  '/org-join': typeof AuthenticatedOrgJoinRoute
   '/rooms': typeof AuthenticatedRoomsRoute
   '/join/$roomId': typeof JoinRoomIdRoute
   '/room/$roomId': typeof AuthenticatedRoomRoomIdRoute
@@ -64,6 +78,8 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/org': typeof AuthenticatedOrgRoute
+  '/org-join': typeof AuthenticatedOrgJoinRoute
   '/rooms': typeof AuthenticatedRoomsRoute
   '/join/$roomId': typeof JoinRoomIdRoute
   '/room/$roomId': typeof AuthenticatedRoomRoomIdRoute
@@ -74,6 +90,8 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/auth': typeof AuthRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/_authenticated/org': typeof AuthenticatedOrgRoute
+  '/_authenticated/org-join': typeof AuthenticatedOrgJoinRoute
   '/_authenticated/rooms': typeof AuthenticatedRoomsRoute
   '/join/$roomId': typeof JoinRoomIdRoute
   '/_authenticated/room/$roomId': typeof AuthenticatedRoomRoomIdRoute
@@ -84,6 +102,8 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/reset-password'
+    | '/org'
+    | '/org-join'
     | '/rooms'
     | '/join/$roomId'
     | '/room/$roomId'
@@ -92,6 +112,8 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/reset-password'
+    | '/org'
+    | '/org-join'
     | '/rooms'
     | '/join/$roomId'
     | '/room/$roomId'
@@ -101,6 +123,8 @@ export interface FileRouteTypes {
     | '/_authenticated'
     | '/auth'
     | '/reset-password'
+    | '/_authenticated/org'
+    | '/_authenticated/org-join'
     | '/_authenticated/rooms'
     | '/join/$roomId'
     | '/_authenticated/room/$roomId'
@@ -144,6 +168,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ResetPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/org': {
+      id: '/_authenticated/org'
+      path: '/org'
+      fullPath: '/org'
+      preLoaderRoute: typeof AuthenticatedOrgRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/org-join': {
+      id: '/_authenticated/org-join'
+      path: '/org-join'
+      fullPath: '/org-join'
+      preLoaderRoute: typeof AuthenticatedOrgJoinRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/rooms': {
       id: '/_authenticated/rooms'
       path: '/rooms'
@@ -169,11 +207,15 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthenticatedRouteRouteChildren {
+  AuthenticatedOrgRoute: typeof AuthenticatedOrgRoute
+  AuthenticatedOrgJoinRoute: typeof AuthenticatedOrgJoinRoute
   AuthenticatedRoomsRoute: typeof AuthenticatedRoomsRoute
   AuthenticatedRoomRoomIdRoute: typeof AuthenticatedRoomRoomIdRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedOrgRoute: AuthenticatedOrgRoute,
+  AuthenticatedOrgJoinRoute: AuthenticatedOrgJoinRoute,
   AuthenticatedRoomsRoute: AuthenticatedRoomsRoute,
   AuthenticatedRoomRoomIdRoute: AuthenticatedRoomRoomIdRoute,
 }
