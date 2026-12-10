@@ -221,6 +221,11 @@ export function ControlRoom({ roomId }: { roomId: string }) {
           </span>
         </div>
         <div className="control-actions">
+          <Button asChild>
+            <a href={roomPath(roomId, "present")} title="นำเสนอจากเครื่องเดียวพร้อมซับ ไม่ต้องกด TAKE">
+              โหมดง่าย
+            </a>
+          </Button>
           <Button variant="outline" onClick={() => void copy("presenter")}>
             คัดลอก Presenter Link
           </Button>

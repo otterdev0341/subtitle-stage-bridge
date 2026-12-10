@@ -1096,3 +1096,37 @@
 }
 .control-res-group button:hover { border-color: var(--primary); }
 .control-res-group button.is-active { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
+
+/* ---------- Simple (single-computer) present mode ---------- */
+.present-mode { display: grid; gap: 20px; max-width: 1180px; margin: 0 auto; padding: 16px 20px 48px; }
+.present-header { display: flex; align-items: center; gap: 16px; }
+.present-header > strong { flex: 1; font-size: 16px; }
+.present-start { display: grid; justify-items: start; gap: 16px; padding: 28px; border: 1px solid var(--border); border-radius: var(--radius-lg, 12px); background: var(--card); }
+.present-start h1 { margin: 0; font-size: 26px; font-weight: 700; }
+.present-start ol { margin: 0; padding-left: 1.3em; display: grid; gap: 8px; line-height: 1.55; }
+.present-hint { margin: 0; font-size: 13px; color: var(--muted-foreground); }
+.present-live { display: grid; gap: 12px; }
+.present-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; position: sticky; top: 0; z-index: 30; padding: 8px 0; background: var(--background); }
+.present-bar kbd { margin-left: 4px; padding: 0 5px; border: 1px solid currentColor; border-radius: 4px; font-size: 11px; opacity: 0.7; }
+.present-bar-spacer { flex: 1; }
+.present-warn { margin: 0; display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: var(--radius-md); background: oklch(0.95 0.06 85); color: oklch(0.35 0.08 70); font-size: 14px; }
+.present-translate { display: grid; gap: 4px; padding: 20px; border: 1px solid var(--border); border-radius: var(--radius-lg, 12px); }
+.present-translate h2 { margin: 0; font-size: 16px; font-weight: 700; }
+
+/* The projector picture: slides plus a caption strip that never covers them. */
+.present-proj { position: relative; display: grid; overflow: hidden; container-type: size; background: #000; color: #fff; }
+.present-proj.is-preview { aspect-ratio: 16 / 9; width: 100%; border-radius: 8px; }
+.present-proj.is-full { position: fixed; inset: 0; }
+.present-proj[data-layout="bottom"] { grid-template-rows: 1fr 20%; }
+.present-proj[data-layout="top"] { grid-template-rows: 20% 1fr; }
+.present-proj[data-layout="top"] .present-proj-strip { order: -1; }
+.present-proj[data-layout="side"] { grid-template-columns: 1fr 30%; }
+.present-proj[data-layout="none"] { grid-template-rows: 1fr; }
+.present-proj-slide { position: relative; min-width: 0; min-height: 0; }
+.present-proj-slide video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.present-proj-empty { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; color: #888; font-size: 2.2cqw; }
+.present-proj-strip { position: relative; min-width: 0; min-height: 0; }
+.present-proj-strip .control-caption { left: 3%; right: 3%; top: 50%; bottom: auto !important; transform: translateY(-50%); }
+.present-proj > .relay-hold-slide { grid-row: 1 / -1; grid-column: 1 / -1; }
+.present-proj-window { margin: 0; background: #000; overflow: hidden; cursor: none; }
+.present-fs-btn { position: fixed; z-index: 50; left: 50%; bottom: 32px; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 10px; padding: 14px 22px; border: 0; border-radius: 999px; background: #fff; color: #000; font: 600 18px/1 system-ui, sans-serif; cursor: pointer; }
