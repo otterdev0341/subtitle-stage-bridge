@@ -4,10 +4,16 @@ import { Button } from "@/components/ui/button";
 import { useServerFn } from "@tanstack/react-start";
 import { createGeminiLiveToken } from "@/lib/gemini-live.functions";
 import { translateClause } from "@/lib/clause-translation.functions";
-import { ClauseCommitter, type Clause } from "@/lib/clause-commit";
+import { ClauseCommitter, TranscriptFeeder, type Clause } from "@/lib/clause-commit";
 import { InOrderPublisher, rollingLine } from "@/lib/clause-translation";
 import { resolveDirection, type Pair } from "@/lib/flex-direction";
-import { LANGUAGES, swapLanguages, translationPrompt } from "@/lib/gemini-live";
+import {
+  LANGUAGES,
+  TRANSCRIBE_SESSION_MS,
+  swapLanguages,
+  transcribeSetup,
+  translationPrompt,
+} from "@/lib/gemini-live";
 import { GeminiSession, type GeminiStatus } from "@/lib/gemini-session";
 import type { TranslationSettings } from "@/lib/account-sync";
 import { useLiveMeter } from "@/hooks/use-room-wallet";
@@ -33,13 +39,19 @@ function toBase64Pcm(input: Float32Array): string {
   return btoa(bin);
 }
 
-export type TranslateMode = "classic" | "clause";
-const MODE_KEY = "relay-translate-mode";
+/**
+ * fast: the live transcription model streams text while the speaker talks, and each phrase is
+ * translated as soon as it is complete. classic: the speech-to-speech interpreter model, which
+ * waits for whole sentences and is noticeably slower.
+ */
+export type TranslateMode = "fast" | "classic";
+// A new key so everyone starts on the fast mode, including people who tried the old toggle.
+const MODE_KEY = "relay-translate-mode-v2";
 const readMode = (): TranslateMode => {
   try {
-    return localStorage.getItem(MODE_KEY) === "clause" ? "clause" : "classic";
+    return localStorage.getItem(MODE_KEY) === "classic" ? "classic" : "fast";
   } catch {
-    return "classic";
+    return "fast";
   }
 };
 type Shown = { source: string; text: string; pair: Pair };
@@ -80,9 +92,11 @@ export function GeminiDock({
     onWallet,
   );
   const getToken = useCallback(
-    () => requestToken({ data: { liveSessionId: meter.sessionId() } }),
+    (purpose: "interpret" | "transcribe") =>
+      requestToken({ data: { liveSessionId: meter.sessionId(), purpose } }),
     [requestToken, meter],
   );
+  const feeder = useRef(new TranscriptFeeder());
   const translate = useServerFn(translateClause);
   const [mode, setMode] = useState<TranslateMode>(readMode);
   const clauseRun = useRef<{
@@ -285,8 +299,28 @@ export function GeminiDock({
       node.connect(silent).connect(ctx.destination);
       await ctx.resume();
       if (!running.current || epoch !== startEpoch.current) return;
+      const fast = mode === "fast";
+      feeder.current.reset();
+      const pushClauses = (text: string, final: boolean) => {
+        const run = clauseRun.current;
+        if (!run) return;
+        if (text) for (const clause of run.committer.push(text, Date.now())) sendClause(clause);
+        if (final) for (const clause of run.committer.flush(Date.now())) sendClause(clause);
+      };
       const liveSession = new GeminiSession({
-        getToken,
+        getToken: () => getToken(fast ? "transcribe" : "interpret"),
+        ...(fast
+          ? {
+              setup: (model: string) =>
+                transcribeSetup(
+                  model,
+                  settingsRef.current.source,
+                  settingsRef.current.target,
+                  settingsRef.current.glossary,
+                ),
+              maxSessionMs: TRANSCRIBE_SESSION_MS,
+            }
+          : {}),
         prompt: () =>
           translationPrompt(
             settingsRef.current.source,
@@ -307,6 +341,21 @@ export function GeminiDock({
         onMessage: (msg) => {
           const sc = msg.serverContent;
           if (!sc) return;
+          if (fast) {
+            // Interim hypotheses start translation early; the final text completes the segment.
+            if (sc.interimInputTranscription?.text) {
+              const hypothesis = sc.interimInputTranscription.text;
+              setHeard((buf.current.src + hypothesis).slice(-300));
+              pushClauses(feeder.current.interim(hypothesis), false);
+            }
+            if (sc.inputTranscription?.text) {
+              const text = sc.inputTranscription.text;
+              buf.current.src = `${buf.current.src}${text} `.slice(-600);
+              setHeard(buf.current.src.slice(-300));
+              pushClauses(feeder.current.final(text), true);
+            }
+            return;
+          }
           if (sc.inputTranscription?.text) {
             buf.current.src += sc.inputTranscription.text;
             setHeard(buf.current.src.slice(-300));
@@ -333,7 +382,7 @@ export function GeminiDock({
         },
       });
       session.current = liveSession;
-      if (mode === "clause") startClauses();
+      if (fast) startClauses();
       node.port.onmessage = (event: MessageEvent<Float32Array>) =>
         liveSession.sendAudio(toBase64Pcm(event.data));
       for (const track of stream.getAudioTracks())
@@ -463,9 +512,9 @@ export function GeminiDock({
         <input
           type="checkbox"
           disabled={live || !ready}
-          checked={mode === "clause"}
+          checked={mode === "classic"}
           onChange={(e) => {
-            const next: TranslateMode = e.target.checked ? "clause" : "classic";
+            const next: TranslateMode = e.target.checked ? "classic" : "fast";
             setMode(next);
             try {
               localStorage.setItem(MODE_KEY, next);
@@ -474,7 +523,7 @@ export function GeminiDock({
             }
           }}
         />
-        แปลทีละวลี (ทดลอง): ซับเร็วขึ้น และสลับภาษาให้เองเมื่อผู้พูดเปลี่ยนภาษา
+        ใช้โหมดแปลแบบเดิม (โมเดลเสียงแปลทั้งประโยค ช้ากว่า) แทนการถอดเสียงสด + แปลทีละวลี
       </label>
       {roomId && (
         <div className="control-mic-source">
