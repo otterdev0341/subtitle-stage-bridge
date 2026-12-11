@@ -41,17 +41,27 @@ export const defaultCaption = (): CaptionTrack => ({
     animation: "fill-fade",
   },
 });
+/**
+ * True when `next` grows the caption already on screen (the live rolling line), so the overlay
+ * appends words in place instead of replaying its entrance animation (which reads as flicker).
+ */
+export function continuesCaption(current: CaptionTrack, next: string, now = Date.now()): boolean {
+  const shown = current.text.trim();
+  if (!shown || !next.trim() || !captionIsVisible(current, now)) return false;
+  return next.includes(shown.slice(-24));
+}
 export function publishCaption(
   current: CaptionTrack,
   source: string,
   text: string,
   now = Date.now(),
 ): CaptionTrack {
+  const same = continuesCaption(current, text, now);
   return {
     ...current,
     sequence: current.sequence + 1,
-    segmentId: crypto.randomUUID(),
-    revision: 0,
+    segmentId: same ? current.segmentId : crypto.randomUUID(),
+    revision: same ? current.revision + 1 : 0,
     source: source.slice(0, 2000),
     text: text.slice(0, 2000),
     expiresAt: current.style.readingSeconds ? now + current.style.readingSeconds * 1000 : null,

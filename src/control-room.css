@@ -1114,8 +1114,12 @@
 .present-proj { position: relative; display: grid; overflow: hidden; container-type: size; background: #000; color: #fff; }
 .present-proj.is-preview { aspect-ratio: 16 / 9; width: 100%; border-radius: 8px; }
 .present-proj.is-full { position: fixed; inset: 0; }
-.present-proj[data-layout="bottom"] { grid-template-rows: 1fr 20%; }
-.present-proj[data-layout="top"] { grid-template-rows: 20% 1fr; }
+/* The slide shrinks to make room for the whole caption box: the strip is sized from the caption's
+   font size and line count (see captionStripHeight), never less than 14% and never more than 40%. */
+.present-proj[data-layout="bottom"] { grid-template-rows: minmax(0, 1fr) auto; }
+.present-proj[data-layout="top"] { grid-template-rows: auto minmax(0, 1fr); }
+.present-proj[data-layout="bottom"] .present-proj-strip,
+.present-proj[data-layout="top"] .present-proj-strip { height: clamp(14cqh, var(--strip-height, 20cqh), 40cqh); }
 .present-proj[data-layout="top"] .present-proj-strip { order: -1; }
 .present-proj[data-layout="side"] { grid-template-columns: 1fr 30%; }
 .present-proj[data-layout="none"] { grid-template-rows: 1fr; }
