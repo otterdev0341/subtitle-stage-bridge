@@ -1,9 +1,19 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, type CSSProperties } from "react";
 import { CaptionOverlay } from "@/components/stage/CaptionOverlay";
 import { HoldSlide } from "@/components/stage/HoldSlide";
-import type { CaptionTrack } from "@/lib/captions";
+import { defaultCaption, type CaptionTrack } from "@/lib/captions";
 import { captionsShown, type SimpleShow } from "@/lib/simple-show";
 import type { HoldTexts } from "@/lib/stage-layout";
+
+/**
+ * Height of a top/bottom caption strip that always fits the caption box, in cqw so it scales with
+ * the projector. Lines × line-height, plus the original-language lines when bilingual, plus padding.
+ */
+export function captionStripHeight(style = defaultCaption().style): string {
+  const em = style.fontSize / 19.2;
+  const lines = style.maxLines * 1.45 + (style.bilingual ? style.maxLines * 1.45 * 0.72 + 0.2 : 0);
+  return `${((lines + 0.6 + 0.9) * em).toFixed(2)}cqw`;
+}
 
 /**
  * What the projector shows in simple mode: the captured slides, plus a caption
@@ -47,7 +57,15 @@ export function ProjectorView({
             {!stream && <p className="present-proj-empty">ยังไม่ได้แชร์จอ</p>}
           </div>
           {show.layout !== "none" && (
-            <div className="present-proj-strip" aria-live="polite">
+            <div
+              className="present-proj-strip"
+              aria-live="polite"
+              style={
+                show.layout === "side"
+                  ? undefined
+                  : ({ "--strip-height": captionStripHeight(caption?.style) } as CSSProperties)
+              }
+            >
               <CaptionOverlay track={track} />
             </div>
           )}
