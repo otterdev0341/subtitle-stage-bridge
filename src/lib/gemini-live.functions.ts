@@ -1,12 +1,24 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { GEMINI_LIVE_MODEL } from "./gemini-live";
+import { GEMINI_LIVE_MODEL, GEMINI_TRANSCRIBE_MODEL } from "./gemini-live";
 import { GEMINI_TOKEN_ERRORS } from "./gemini-errors";
+import { z } from "zod";
+import { assertLiveSession } from "./time-wallet.functions";
 
 /** Short-lived, single-use Gemini Live token so the API key never reaches the browser. */
 export const createGeminiLiveToken = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .handler(async () => {
+  .inputValidator(
+    z
+      .object({
+        liveSessionId: z.string().uuid().optional(),
+        purpose: z.enum(["interpret", "transcribe"]).optional(),
+      })
+      .optional(),
+  )
+  .handler(async ({ data, context }) => {
+    // While billing is enforced, a token is only issued to a room with an open, metered session.
+    await assertLiveSession(data?.liveSessionId, context.userId);
     const key = process.env["GEMINI_API_KEY"];
     if (!key) throw new Error(GEMINI_TOKEN_ERRORS.missing);
     const now = Date.now();
@@ -22,11 +34,22 @@ export const createGeminiLiveToken = createServerFn({ method: "POST" })
     });
     if (!res.ok) {
       console.error("Gemini authorization rejected", res.status);
-      throw new Error(res.status === 429 ? GEMINI_TOKEN_ERRORS.quota
-        : res.status === 401 || res.status === 403 ? GEMINI_TOKEN_ERRORS.access
-        : res.status >= 500 ? GEMINI_TOKEN_ERRORS.unavailable : GEMINI_TOKEN_ERRORS.invalid);
+      throw new Error(
+        res.status === 429
+          ? GEMINI_TOKEN_ERRORS.quota
+          : res.status === 401 || res.status === 403
+            ? GEMINI_TOKEN_ERRORS.access
+            : res.status >= 500
+              ? GEMINI_TOKEN_ERRORS.unavailable
+              : GEMINI_TOKEN_ERRORS.invalid,
+      );
     }
     const body = (await res.json()) as { name?: string };
     if (!body.name) throw new Error(GEMINI_TOKEN_ERRORS.invalid);
-    return { token: body.name, model: GEMINI_LIVE_MODEL };
+    // The transcription model can be swapped by the operator without a release.
+    const model =
+      data?.purpose === "transcribe"
+        ? process.env["GEMINI_TRANSCRIBE_MODEL"] || GEMINI_TRANSCRIBE_MODEL
+        : GEMINI_LIVE_MODEL;
+    return { token: body.name, model };
   });

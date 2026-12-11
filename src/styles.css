@@ -916,6 +916,8 @@
 .relay-stage-layer { transition: left .4s ease, top .4s ease, width .4s ease, height .4s ease; }
 .relay-stage-box.is-dragging .relay-stage-layer { transition: none; }
 .relay-stage-hold-layer { position: absolute; inset: 0; z-index: 2; }
+.relay-deck-standby { position: absolute; inset: 0; z-index: 1; background: var(--relay-canvas); }
+.relay-deck-standby img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .relay-hold-anim { animation-duration: .45s; animation-timing-function: cubic-bezier(.2,.7,.2,1); animation-fill-mode: both; }
 .relay-hold-anim-fade { animation-name: relay-fade-in; }
 .relay-hold-anim-slide { animation-name: relay-slide-in; }

@@ -1,5 +1,5 @@
 import { SOURCES, isSourceId, type SourceId } from "./sources";
-export type RoomLinkView = "director" | "present" | SourceId | "stage" | "presenter";
+export type RoomLinkView = "director" | "present" | "mic" | SourceId | "stage" | "presenter";
 
 export function roomPath(roomId: string, view: RoomLinkView): string {
   if (isSourceId(view) && view.startsWith("source-"))
@@ -14,11 +14,24 @@ export function roomInviteUrl(origin: string, roomId: string, view: RoomLinkView
   }
   return new URL(roomPath(roomId, view), base.origin).href;
 }
+/** Shareable link: signed-in users are sent on to the room, guests enter the room PIN when the owner allows it. */
+export function joinPath(roomId: string, view: RoomLinkView): string {
+  return roomPath(roomId, view).replace(/^\/room\//, "/join/");
+}
+
+export function joinInviteUrl(origin: string, roomId: string, view: RoomLinkView): string {
+  return roomInviteUrl(origin, roomId, view).replace("/room/", "/join/");
+}
+
 export function parseRoomView(search: Record<string, unknown>): RoomLinkView {
   if (search["view"] === "source")
     return SOURCES.find((s) => s.letter === search["slot"])?.id ?? "presentation";
   const value = search["view"];
-  return isSourceId(value) || value === "stage" || value === "presenter" || value === "present"
+  return isSourceId(value) ||
+    value === "stage" ||
+    value === "presenter" ||
+    value === "present" ||
+    value === "mic"
     ? value
     : "director";
 }

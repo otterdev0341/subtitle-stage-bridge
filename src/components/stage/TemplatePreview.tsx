@@ -24,7 +24,7 @@ export function TemplatePreview({ template }: { template: StageTemplate }) {
               zIndex: r.z,
             }}
           >
-            {sourceInfo(name).letter}
+            {sourceInfo(name).deck}
           </span>
         );
       })}

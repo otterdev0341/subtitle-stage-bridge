@@ -12,6 +12,7 @@ vi.mock("@tanstack/react-router", () => ({
     <a className={className}>{children}</a>
   ),
 }));
+vi.mock("@/components/AccountMenu", () => ({ AccountMenu: () => <span>บัญชี</span> }));
 vi.mock("@/lib/account-sync", () => ({
   useRoomSync: () => ({
     ready: true,

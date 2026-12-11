@@ -4,6 +4,7 @@ import * as React from "react";
 import { useEffect, useRef, useState } from "react";
 import { FileVideo2, Languages, Move } from "lucide-react";
 import {
+  deckStandbyImage,
   arrangementRegions,
   clampToRegion,
   moveRect,
@@ -194,6 +195,7 @@ export function StageCanvas({
           if (!rect.visible && (!editable || layout.activeLayer !== name)) return null;
           const stream = streams[name] ?? null;
           const active = editable && layout.activeLayer === name;
+          const standby = deckStandbyImage(layout, name, !!stream);
           return (
             <div
               key={name}
@@ -221,15 +223,22 @@ export function StageCanvas({
                   />
                 </div>
               )}
-              <StageMedia
-                stream={stream}
-                layer={rect}
-                aspect={layout.aspect}
-                caption={name === "translation" ? caption : ""}
-                fontScale={layout.fontScale}
-                onSourceSize={onSourceSize ? (size) => onSourceSize(name, size) : undefined}
-              />
-              {!stream && !(name === "translation" && caption) && editable && (
+              {standby && (
+                <div className="relay-deck-standby">
+                  <img src={standby} alt={`ภาพพักจอ ${label(name, rect.name)}`} />
+                </div>
+              )}
+              {!(standby && layout.deckStandby?.[name]) && (
+                <StageMedia
+                  stream={stream}
+                  layer={rect}
+                  aspect={layout.aspect}
+                  caption={name === "translation" ? caption : ""}
+                  fontScale={layout.fontScale}
+                  onSourceSize={onSourceSize ? (size) => onSourceSize(name, size) : undefined}
+                />
+              )}
+              {!stream && !standby && !(name === "translation" && caption) && editable && (
                 <div className="relay-stage-layer-empty relay-empty-overlay">
                   {name === "presentation" ? <FileVideo2 size={20} /> : <Languages size={20} />}
                   <span>รอภาพจากจอ {sourceTitle(name, rect.name)}</span>
