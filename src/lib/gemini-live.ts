@@ -42,21 +42,22 @@ export function transcribeSetup(model: string, source: string, target: string, g
 export const GEMINI_LIVE_WS =
   "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1alpha.GenerativeService.BidiGenerateContentConstrained";
 
-export const LANGUAGES: Array<{ code: string; label: string }> = [
-  { code: "th", label: "ไทย" },
-  { code: "en", label: "English" },
-  { code: "zh", label: "中文" },
-  { code: "ja", label: "日本語" },
-  { code: "ko", label: "한국어" },
-  { code: "vi", label: "Tiếng Việt" },
-  { code: "id", label: "Bahasa Indonesia" },
-  { code: "ms", label: "Bahasa Melayu" },
-  { code: "lo", label: "ລາວ" },
-  { code: "my", label: "မြန်မာ" },
-  { code: "km", label: "ខ្មែរ" },
-  { code: "fr", label: "Français" },
-  { code: "de", label: "Deutsch" },
-  { code: "es", label: "Español" },
+/** `flag` is shown in pickers only; prompts use the plain label. */
+export const LANGUAGES: Array<{ code: string; label: string; flag: string }> = [
+  { code: "th", label: "ไทย", flag: "🇹🇭" },
+  { code: "en", label: "English", flag: "🇬🇧" },
+  { code: "zh", label: "中文", flag: "🇨🇳" },
+  { code: "ja", label: "日本語", flag: "🇯🇵" },
+  { code: "ko", label: "한국어", flag: "🇰🇷" },
+  { code: "vi", label: "Tiếng Việt", flag: "🇻🇳" },
+  { code: "id", label: "Bahasa Indonesia", flag: "🇮🇩" },
+  { code: "ms", label: "Bahasa Melayu", flag: "🇲🇾" },
+  { code: "lo", label: "ລາວ", flag: "🇱🇦" },
+  { code: "my", label: "မြန်မာ", flag: "🇲🇲" },
+  { code: "km", label: "ខ្មែរ", flag: "🇰🇭" },
+  { code: "fr", label: "Français", flag: "🇫🇷" },
+  { code: "de", label: "Deutsch", flag: "🇩🇪" },
+  { code: "es", label: "Español", flag: "🇪🇸" },
 ];
 export const languageLabel = (code: string) =>
   LANGUAGES.find((l) => l.code === code)?.label ?? code;

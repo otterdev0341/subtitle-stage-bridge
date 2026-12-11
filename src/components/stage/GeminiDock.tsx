@@ -201,8 +201,9 @@ export function GeminiDock({
         },
       }).then(
         (result) => ({ source: clause.text, text: result.text, pair }),
-        () => {
-          setError("แปลบางวลีไม่สำเร็จ ระบบจะแปลวลีถัดไปต่อ");
+        (e: unknown) => {
+          const reason = e instanceof Error && e.message ? e.message : "";
+          setError(`แปลบางวลีไม่สำเร็จ ระบบจะแปลวลีถัดไปต่อ${reason ? ` · ${reason}` : ""}`);
           return null;
         },
       );
@@ -466,7 +467,7 @@ export function GeminiDock({
           >
             {LANGUAGES.map((l) => (
               <option key={l.code} value={l.code}>
-                {l.label}
+                {l.flag} {l.label}
               </option>
             ))}
           </select>
@@ -492,7 +493,7 @@ export function GeminiDock({
           >
             {LANGUAGES.map((l) => (
               <option key={l.code} value={l.code}>
-                {l.label}
+                {l.flag} {l.label}
               </option>
             ))}
           </select>
