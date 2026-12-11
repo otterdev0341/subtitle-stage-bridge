@@ -4,9 +4,30 @@ import { assertLiveSession } from "./time-wallet.functions";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { clausePrompt, tidyClause } from "./clause-translation";
 
-/** Fastest text models first; a model that answers 404 is skipped for the rest of the process. */
-export const CLAUSE_MODELS = ["gemini-2.5-flash-lite", "gemini-2.0-flash-lite"];
+/**
+ * Fastest text models first. gemini-2.0-flash-lite was shut down on 2026-06-01 and 2.5 models
+ * only answer keys that used them recently, so current Flash-Lite models lead.
+ * GEMINI_CLAUSE_MODEL (server env) can put another model first without a deploy of code.
+ */
+export const CLAUSE_MODELS = [
+  "gemini-3.5-flash-lite",
+  "gemini-3.1-flash-lite",
+  "gemini-2.5-flash-lite",
+];
+/** Models this key cannot use (not found / no access), skipped for the rest of the process. */
 const gone = new Set<string>();
+
+export function clauseModels(override = process.env["GEMINI_CLAUSE_MODEL"]): string[] {
+  const first = override?.trim();
+  return first ? [first, ...CLAUSE_MODELS.filter((m) => m !== first)] : CLAUSE_MODELS;
+}
+
+/** Gemini 3+ takes thinkingLevel; 2.5 takes thinkingBudget. Sending the wrong one is a 400. */
+export function thinkingConfig(model: string) {
+  if (/^gemini-2\.5/.test(model)) return { thinkingBudget: 0 };
+  if (/^gemini-[3-9]/.test(model)) return { thinkingLevel: "minimal" };
+  return undefined;
+}
 
 const LANG = z.string().regex(/^[a-z]{2,3}$/);
 
@@ -31,7 +52,10 @@ export const translateClause = createServerFn({ method: "POST" })
     if (!key) throw new Error("ยังไม่ได้ตั้งค่าคีย์แปลภาษาบนเซิร์ฟเวอร์");
     const { system, user } = clausePrompt(data);
     const started = Date.now();
-    for (const model of CLAUSE_MODELS) {
+    const failures: string[] = [];
+    // Never lock ourselves out for good: if every model was marked unusable, try them all again.
+    if (clauseModels().every((m) => gone.has(m))) gone.clear();
+    for (const model of clauseModels()) {
       if (gone.has(model)) continue;
       const res = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
@@ -45,19 +69,25 @@ export const translateClause = createServerFn({ method: "POST" })
             generationConfig: {
               temperature: 0.1,
               maxOutputTokens: 250,
-              thinkingConfig: model.startsWith("gemini-2.5") ? { thinkingBudget: 0 } : undefined,
+              thinkingConfig: thinkingConfig(model),
             },
           }),
         },
-      ).catch(() => null);
+      ).catch((e: unknown) => {
+        failures.push(`${model}: ${e instanceof Error ? e.name : "network"}`);
+        return null;
+      });
       if (!res) continue;
-      if (res.status === 404) {
-        gone.add(model);
-        continue;
-      }
       if (!res.ok) {
-        console.error("Clause translation rejected", model, res.status);
+        const detail = (await res.text().catch(() => "")).slice(0, 300);
+        console.error("Clause translation rejected", model, res.status, detail);
+        failures.push(`${model}: HTTP ${res.status}`);
+        // Not found, retired or not enabled for this key: stop trying it.
+        if (res.status === 404 || (res.status === 403 && !/API key/i.test(detail))) gone.add(model);
+        if (res.status === 400 && /not (found|supported)/i.test(detail)) gone.add(model);
         if (res.status === 429) throw new Error("ระบบแปลถูกจำกัดการใช้งานชั่วคราว");
+        if (res.status === 401 || /API key/i.test(detail))
+          throw new Error("คีย์แปลภาษาบนเซิร์ฟเวอร์ใช้ไม่ได้ (GEMINI_API_KEY)");
         continue;
       }
       const body = (await res.json()) as {
@@ -66,6 +96,12 @@ export const translateClause = createServerFn({ method: "POST" })
       const raw = body.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("") ?? "";
       const text = tidyClause(raw, data);
       if (text) return { text, model, ms: Date.now() - started };
+      failures.push(`${model}: empty`);
     }
-    throw new Error("แปลวลีนี้ไม่สำเร็จ");
+    console.error("Clause translation failed on every model", failures);
+    throw new Error(
+      failures.length
+        ? `แปลวลีนี้ไม่สำเร็จ (${failures.join(", ")})`
+        : "แปลวลีนี้ไม่สำเร็จ: ไม่มีโมเดลแปลที่ใช้ได้",
+    );
   });
