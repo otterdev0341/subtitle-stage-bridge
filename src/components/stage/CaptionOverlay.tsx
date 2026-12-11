@@ -1,5 +1,6 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { captionIsVisible, defaultCaption, type CaptionTrack } from "@/lib/captions";
+import { useRevealedText } from "@/lib/caption-reveal";
 
 export function CaptionOverlay({ track }: { track: CaptionTrack | undefined }) {
   const [now, setNow] = useState(Date.now);
@@ -28,6 +29,7 @@ export function CaptionOverlay({ track }: { track: CaptionTrack | undefined }) {
     return () => window.clearTimeout(timer);
   }, [track, visible, animation]);
   const shown = visible ? track : animation === "none" ? undefined : retained;
+  const text = useRevealedText(shown?.text ?? "", shown?.segmentId ?? "", shown?.targetLanguage);
   if (!shown || !shown.text) return null;
   const appearance = { ...defaultCaption().style, ...shown.style };
   const style = {
@@ -37,13 +39,17 @@ export function CaptionOverlay({ track }: { track: CaptionTrack | undefined }) {
     "--caption-lines": appearance.maxLines,
   } as CSSProperties;
   return (
-    <div key={shown.segmentId} className={`control-caption caption-${animation}${visible ? "" : " caption-exiting"}`} style={style}>
+    <div
+      key={shown.segmentId}
+      className={`control-caption caption-${animation}${visible ? "" : " caption-exiting"}`}
+      style={style}
+    >
       {appearance.bilingual && shown.source && (
         <p lang={shown.sourceLanguage} className="control-caption-original">
           {shown.source}
         </p>
       )}
-      <p lang={shown.targetLanguage}>{shown.text}</p>
+      <p lang={shown.targetLanguage}>{text}</p>
     </div>
   );
 }
