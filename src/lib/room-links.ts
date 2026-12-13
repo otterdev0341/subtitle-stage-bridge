@@ -30,6 +30,15 @@ export function joinInviteUrl(origin: string, roomId: string, view: RoomLinkView
   return roomInviteUrl(origin, roomId, view).replace("/room/", "/join/");
 }
 
+/** Endpoint URL for the standalone Rust/Tauri Live Relay audio companion app. */
+export function companionMicEndpoint(origin: string): string {
+  const base = new URL(origin);
+  if (base.protocol !== "https:" && base.protocol !== "http:") {
+    throw new Error("Companion endpoint requires a web origin");
+  }
+  return new URL("/api/companion/mic-session", base.origin).href;
+}
+
 export function parseRoomView(search: Record<string, unknown>): RoomLinkView {
   if (search["view"] === "source")
     return SOURCES.find((s) => s.letter === search["slot"])?.id ?? "presentation";

@@ -1,6 +1,20 @@
 import { useCallback, useEffect, useRef, useState, type SetStateAction } from "react";
 import { Link } from "@tanstack/react-router";
-import { Captions, CaptionsOff, Copy, ExternalLink, Mic, MicOff, PanelBottom, PanelTop } from "lucide-react";
+import {
+  Captions,
+  CaptionsOff,
+  ChevronDown,
+  ChevronUp,
+  Copy,
+  ExternalLink,
+  Laptop,
+  Mic,
+  MicOff,
+  PanelBottom,
+  PanelTop,
+  Volume2,
+  VolumeX,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { useStageHistory } from "@/hooks/use-stage-history";
@@ -17,7 +31,7 @@ import {
   isSourceId,
   type SourceId,
 } from "@/lib/sources";
-import { joinInviteUrl, roomPath, type RoomLinkView } from "@/lib/room-links";
+import { companionMicEndpoint, joinInviteUrl, roomPath, type RoomLinkView } from "@/lib/room-links";
 import { GuestAccessPanel } from "./GuestAccessPanel";
 import {
   ASPECT_PRESETS,
@@ -64,6 +78,7 @@ import { WalletBadge } from "@/components/present/WalletBadge";
 import { ShowToolbar } from "./ShowToolbar";
 import { KvLibraryPanel } from "./KvLibraryPanel";
 import { TransitionPanel } from "./TransitionPanel";
+import { MicInvite } from "@/components/station/MicInvite";
 import {
   activeKvVariant,
   loadKvLibrary,
@@ -84,6 +99,8 @@ export function ControlRoom({ roomId }: { roomId: string }) {
   const programRef = useRef(program);
   const [restored, setRestored] = useState(false);
   const [tab, setTab] = useState("live");
+  const [dockExpanded, setDockExpanded] = useState(false);
+  const [dockTab, setDockTab] = useState<"live" | "deck" | "kv" | "transition">("live");
   const [mode, setMode] = useState<StageEditMode>("mask");
   const [autoLive, setAutoLive] = useState(false);
   const [dockMuted, setDockMuted] = useState(false);
@@ -459,8 +476,9 @@ export function ControlRoom({ roomId }: { roomId: string }) {
             <TabsTrigger value="sources">Decks</TabsTrigger>
             <TabsTrigger value="hold">KV</TabsTrigger>
             <TabsTrigger value="transition">Transition</TabsTrigger>
-            <TabsTrigger value="stage">จัดเวที</TabsTrigger>
+            <TabsTrigger value="sound">Sound</TabsTrigger>
             <TabsTrigger value="translate">แปลสด</TabsTrigger>
+            <TabsTrigger value="stage">จัดเวที</TabsTrigger>
             <TabsTrigger value="templates">เทมเพลต</TabsTrigger>
             <TabsTrigger value="links">ลิงก์</TabsTrigger>
           </TabsList>
@@ -668,8 +686,142 @@ export function ControlRoom({ roomId }: { roomId: string }) {
                     </a>
                   </Button>
                 </li>
+                <li>
+                  <span
+                    className={`relay-connection-light${dockAudio.sourceKind === "tauri" ? " is-online" : ""}`}
+                  />
+                  <strong>Live Relay App · ส่งเสียงข้ามแท็บ (Tauri)</strong>
+                  <span className="control-muted">
+                    Room ID: <code>{roomId}</code> · ใช้คู่กับ PIN ด้านบน
+                  </span>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      void navigator.clipboard
+                        .writeText(companionMicEndpoint(window.location.origin))
+                        .then(() => setNotice("คัดลอกลิงก์ API สำหรับ Live Relay App แล้ว"))
+                        .catch(() => setNotice("คัดลอกลิงก์ไม่สำเร็จ"));
+                    }}
+                  >
+                    คัดลอกลิงก์ App
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      void navigator.clipboard
+                        .writeText(roomId)
+                        .then(() => setNotice("คัดลอก Room ID แล้ว"))
+                        .catch(() => setNotice("คัดลอก Room ID ไม่สำเร็จ"));
+                    }}
+                  >
+                    คัดลอก Room ID
+                  </Button>
+                </li>
               </ul>
             </section>
+          </TabsContent>
+          <TabsContent value="sound">
+            <div className="translate-tab-stack">
+              <section className="control-card">
+                <div className="control-section-heading">
+                  <div>
+                    <h2>Sound · จัดการแหล่งเสียง &amp; Live Relay App</h2>
+                    <p className="control-muted">
+                      ดูแหล่งเสียงที่กำลังใช้แปล ปิด/เปิดไมค์ของ Dock และคัดลอกลิงก์เชื่อมต่อแอปส่งเสียงข้ามแท็บ
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      type="button"
+                      variant={dockMuted ? "destructive" : "outline"}
+                      aria-pressed={dockMuted}
+                      onClick={() => setDockMuted((m) => !m)}
+                    >
+                      {dockMuted ? (
+                        <>
+                          <VolumeX size={16} /> ไมค์ Dock ปิดอยู่ · กดเปิด
+                        </>
+                      ) : (
+                        <>
+                          <Volume2 size={16} /> ปิดไมค์ Dock
+                        </>
+                      )}
+                    </Button>
+                    <Button type="button" onClick={() => setTab("translate")}>
+                      ไปหน้าแปลสด
+                    </Button>
+                  </div>
+                </div>
+
+                <div className="translate-quick-bar">
+                  <div className="translate-quick-group">
+                    <span>แหล่งเสียงที่กำลังใช้งาน</span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={`control-mic-source-pill is-${dockAudio.sourceKind}${dockMuted ? " is-muted" : ""}`}
+                      >
+                        {dockMuted ? <MicOff size={13} /> : <Mic size={13} />}
+                        {micKindLabel(dockAudio.sourceKind)}
+                        {dockAudio.sourceKind !== "local" ? ` · ${dockAudio.sourceName}` : ""}
+                      </span>
+                      <span className="control-muted text-xs">
+                        {dockAudio.status === "live"
+                          ? dockMuted
+                            ? "กำลังเชื่อมต่อ (ปิดไมค์ชั่วคราว)"
+                            : "กำลังรับเสียงแปลสด"
+                          : "ยังไม่เริ่มแปล — เลือกแหล่งเสียงและกดเริ่มได้ที่แท็บ แปลสด"}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="translate-quick-group">
+                    <span>
+                      <Laptop size={13} className="inline mr-1" /> Live Relay App (Rust/Tauri · ส่งเสียงข้ามแท็บ)
+                    </span>
+                    <code className="mic-invite-code">Room ID: {roomId}</code>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={() => {
+                          void navigator.clipboard
+                            .writeText(companionMicEndpoint(window.location.origin))
+                            .then(() => setNotice("คัดลอกลิงก์ API สำหรับ Live Relay App แล้ว"))
+                            .catch(() => setNotice("คัดลอกลิงก์ไม่สำเร็จ"));
+                        }}
+                      >
+                        <Copy size={14} /> คัดลอกลิงก์สำหรับ App
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          void navigator.clipboard
+                            .writeText(roomId)
+                            .then(() => setNotice("คัดลอก Room ID แล้ว"))
+                            .catch(() => setNotice("คัดลอก Room ID ไม่สำเร็จ"));
+                        }}
+                      >
+                        <Copy size={14} /> คัดลอก Room ID
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => setTab("links")}
+                      >
+                        ดู PIN ของห้อง
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+
+                <MicInvite roomId={roomId} connected={dockAudio.sourceKind !== "local" ? 1 : 0} />
+              </section>
+            </div>
           </TabsContent>
           <TabsContent value="translate" forceMount className="data-[state=inactive]:hidden">
             {(() => {
@@ -1390,15 +1542,208 @@ export function ControlRoom({ roomId }: { roomId: string }) {
             />
           </TabsContent>
         </Tabs>
-        <footer className="control-show-dock">
-          <div>
-            <strong>คำสั่ง LIVE ทันที</strong>
-            <span>
-              0 กลับ LIVE · 1–3 พักจอ · 4–8 Layout · P H C D E G J = Deck 1–7 · S ซับ · K จอดำ · F
-              เต็มจอ
-            </span>
+        <footer className={`control-show-dock${dockExpanded ? " is-expanded" : " is-collapsed"}`}>
+          <div className="control-dock-header">
+            <div className="control-dock-title">
+              <strong>คำสั่ง LIVE ทันที</strong>
+              <div className="control-dock-tabs" role="tablist" aria-label="หมวดคำสั่ง LIVE ด่วน">
+                {(
+                  [
+                    ["live", "Live"],
+                    ["deck", "Deck"],
+                    ["kv", "KV"],
+                    ["transition", "Transition"],
+                  ] as const
+                ).map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    role="tab"
+                    aria-selected={dockExpanded && dockTab === id}
+                    className={`control-dock-tab${dockExpanded && dockTab === id ? " is-active" : ""}`}
+                    onClick={() => {
+                      if (dockExpanded && dockTab === id) {
+                        setDockExpanded(false);
+                      } else {
+                        setDockTab(id);
+                        setDockExpanded(true);
+                      }
+                    }}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="control-dock-quick">
+              <button
+                type="button"
+                className={`control-dock-chip${!program.hold && !program.blackout ? " is-live" : ""}`}
+                onClick={() => onCommand({ type: "live" })}
+              >
+                LIVE <kbd>0</kbd>
+              </button>
+              <button
+                type="button"
+                className={`control-dock-chip${program.captions?.visible ? " is-on" : ""}`}
+                onClick={() => onCommand({ type: "toggle-captions" })}
+              >
+                ซับ <kbd>S</kbd>
+              </button>
+              <button
+                type="button"
+                className={`control-dock-chip${program.blackout ? " is-on" : ""}`}
+                onClick={() => onCommand({ type: "blackout" })}
+              >
+                จอดำ <kbd>K</kbd>
+              </button>
+              <button
+                type="button"
+                className="control-dock-toggle"
+                aria-expanded={dockExpanded}
+                onClick={() => setDockExpanded((v) => !v)}
+              >
+                {dockExpanded ? (
+                  <>
+                    <ChevronDown size={15} /> ย่อแถบ
+                  </>
+                ) : (
+                  <>
+                    <ChevronUp size={15} /> ขยายแถบ
+                  </>
+                )}
+              </button>
+            </div>
           </div>
-          <ShowToolbar layout={program} execute={onCommand} />
+
+          {dockExpanded && (
+            <div className="control-dock-body">
+              {dockTab === "live" && (
+                <>
+                  <p className="control-dock-hint">
+                    0 กลับ LIVE · 1–3 พักจอ · 4–8 Layout · P H C D E G J = Deck 1–7 · S ซับ · K จอดำ · F เต็มจอ
+                  </p>
+                  <ShowToolbar layout={program} execute={onCommand} />
+                </>
+              )}
+
+              {dockTab === "deck" && (
+                <div className="control-dock-deck-grid">
+                  {SOURCES.map((s) => {
+                    const online = !!streams[s.id];
+                    const visible = program.layers[s.id].visible;
+                    return (
+                      <button
+                        key={s.id}
+                        type="button"
+                        className={`control-dock-deck-btn${visible ? " is-active" : ""}`}
+                        onClick={() =>
+                          commit((current) => ({
+                            ...current,
+                            layers: {
+                              ...current.layers,
+                              [s.id]: { ...current.layers[s.id], visible: !visible },
+                            },
+                          }))
+                        }
+                      >
+                        <span className="control-dock-deck-top">
+                          <span className={`control-source-dot${online ? " is-online" : ""}`} />
+                          <strong>{deckLabel(s.id)}</strong>
+                          <small>{online ? "Online" : "Offline"}</small>
+                        </span>
+                        <span className="control-dock-deck-sub">
+                          {sourceTitle(s.id, draft.layers[s.id].name)} · {visible ? "บน LIVE" : "ซ่อน"}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {dockTab === "kv" && (
+                <div className="control-dock-kv-grid">
+                  {program.hold && (
+                    <button
+                      type="button"
+                      className="control-dock-kv-btn is-clear"
+                      onClick={clearKvLive}
+                    >
+                      <strong>กลับไปภาพสด</strong>
+                      <small>ปิดภาพพักจอ / KV ปัจจุบัน</small>
+                    </button>
+                  )}
+                  {sortKvItems(kvItems).map((item) => {
+                    const variant = activeKvVariant(item);
+                    const isLive =
+                      program.hold?.kvId === item.id ||
+                      (!program.hold?.kvId && program.hold?.id === item.builtInHoldId);
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        className={`control-dock-kv-btn${isLive ? " is-active" : ""}`}
+                        onClick={() => (isLive ? clearKvLive() : fireKvLive(item, variant))}
+                      >
+                        <div className="control-dock-kv-thumb">
+                          {variant ? (
+                            <img src={variant.url} alt={item.title} />
+                          ) : (
+                            <span>{item.title}</span>
+                          )}
+                        </div>
+                        <div className="control-dock-kv-info">
+                          <strong>
+                            {item.pinned ? "📌 " : ""}
+                            {item.title}
+                          </strong>
+                          <small>
+                            {variant ? resolutionBadge(variant) : item.note || "สไลด์ข้อความ"}
+                          </small>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {dockTab === "transition" && (
+                <div className="control-dock-tr-wrap">
+                  <div className="control-dock-tr-grid">
+                    {TRANSITIONS.map((t) => {
+                      const activeTr = (draft.transition ?? "fade") === t.id;
+                      return (
+                        <button
+                          key={t.id}
+                          type="button"
+                          className={`control-dock-tr-btn${activeTr ? " is-active" : ""}`}
+                          onClick={() => {
+                            setDraft((current) => ({ ...current, transition: t.id }));
+                            commit((current) => ({ ...current, transition: t.id }));
+                            try {
+                              localStorage.setItem(
+                                transitionKey(roomId),
+                                JSON.stringify({
+                                  transition: t.id,
+                                  transitionMs: draft.transitionMs ?? 450,
+                                }),
+                              );
+                            } catch {
+                              /* optional */
+                            }
+                            setNotice(`เปลี่ยนเอฟเฟกต์เป็น ${t.name} (${t.label}) แล้ว`);
+                          }}
+                        >
+                          <strong>{t.name}</strong>
+                          <small>{t.label}</small>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </footer>
       </div>
     </main>
