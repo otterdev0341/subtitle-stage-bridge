@@ -1,5 +1,12 @@
 import { SOURCES, isSourceId, type SourceId } from "./sources";
-export type RoomLinkView = "director" | "present" | "mic" | SourceId | "stage" | "presenter";
+export type RoomLinkView =
+  | "director"
+  | "present"
+  | "mic"
+  | SourceId
+  | "stage"
+  | "presenter"
+  | "captions";
 
 export function roomPath(roomId: string, view: RoomLinkView): string {
   if (isSourceId(view) && view.startsWith("source-"))
@@ -31,7 +38,8 @@ export function parseRoomView(search: Record<string, unknown>): RoomLinkView {
     value === "stage" ||
     value === "presenter" ||
     value === "present" ||
-    value === "mic"
+    value === "mic" ||
+    value === "captions"
     ? value
     : "director";
 }

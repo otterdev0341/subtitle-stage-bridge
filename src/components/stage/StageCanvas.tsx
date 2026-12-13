@@ -1,4 +1,5 @@
 import { SOURCES, sourceTitle } from "@/lib/sources";
+import { captionIsVisible } from "@/lib/captions";
 import { CaptionOverlay } from "./CaptionOverlay";
 import * as React from "react";
 import { useEffect, useRef, useState } from "react";
@@ -43,6 +44,7 @@ import {
   resolveContent,
   resizeContent,
   resizeMask,
+  scaleContent,
   translateGroup,
   type StageEditMode,
   type SourceSize,
@@ -57,6 +59,7 @@ type Props = {
   onSelect?: (name: LayerName) => void;
   onChangeLayer?: (name: LayerName, rect: LayerRect) => void;
   onSourceSize?: (name: LayerName, size: SourceSize) => void;
+  onDoubleClickLayer?: (name: LayerName) => void;
   stageRef?: React.RefObject<HTMLDivElement | null>;
   className?: string;
   children?: React.ReactNode;
@@ -82,6 +85,7 @@ export function StageCanvas({
   onEditEnd,
   editMode = "mask",
   onSourceSize,
+  onDoubleClickLayer,
 }: Props) {
   const innerRef = useRef<HTMLDivElement | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -169,108 +173,152 @@ export function StageCanvas({
   const guides = editable && !shown && !layout.blackout;
   const ghostClip = `polygon(evenodd, 0% 0%, 100% 0%, 100% 100%, 0% 100%, 0% 0%, ${selected.x}% ${selected.y}%, ${selected.x}% ${selected.y + selected.height}%, ${selected.x + selected.width}% ${selected.y + selected.height}%, ${selected.x + selected.width}% ${selected.y}%, ${selected.x}% ${selected.y}%)`;
   const names: LayerName[] = SOURCES.map((s) => s.id);
+  const showCaptions = holdTarget !== "stage" && !layout.blackout;
+  const dockCaptions = !editable && showCaptions && !!layout.captions && captionIsVisible(layout.captions);
+
+  const stageLayers = (
+    <>
+      {guides && streams[layout.activeLayer] && (
+        <div className="relay-content-ghost" style={{ clipPath: ghostClip }}>
+          <div style={{ position: "absolute", ...contentStyle }}>
+            <SourcePlane stream={streams[layout.activeLayer] ?? null} layer={selected} />
+          </div>
+        </div>
+      )}
+      {names.map((name) => {
+        const rect = layout.layers[name];
+        if (!rect.visible && (!editable || layout.activeLayer !== name)) return null;
+        const stream = streams[name] ?? null;
+        const active = editable && layout.activeLayer === name;
+        const standby = deckStandbyImage(layout, name, !!stream);
+        return (
+          <div
+            key={name}
+            className={`relay-stage-layer relay-stage-layer-${name}${active ? " is-active" : ""}${editable ? " is-editable" : ""}${rect.knockout ? " is-knockout" : ""}${!rect.visible ? " is-hidden-layer" : ""}`}
+            style={{
+              left: `${rect.x}%`,
+              top: `${rect.y}%`,
+              width: `${rect.width}%`,
+              height: `${rect.height}%`,
+              zIndex: rect.z,
+              opacity: (rect.opacity ?? 100) / 100,
+            }}
+            onPointerDown={editMode === "content" ? () => onSelect?.(name) : begin(name, "move")}
+            onDoubleClick={(event) => {
+              if (!editable || rect.locked) return;
+              event.stopPropagation();
+              onSelect?.(name);
+              onDoubleClickLayer?.(name);
+            }}
+            onWheel={(event) => {
+              if (!editable || rect.locked || (!event.ctrlKey && !event.metaKey)) return;
+              event.preventDefault();
+              event.stopPropagation();
+              const stable = freezeContent(rect, layout.aspect);
+              const content = resolveContent(stable, layout.aspect);
+              const factor = event.deltaY < 0 ? 1.08 : 0.92;
+              onChangeLayer?.(name, { ...stable, content: scaleContent(content, factor) });
+            }}
+            onPointerMove={move}
+            onPointerUp={end}
+            onPointerCancel={end}
+            onLostPointerCapture={end}
+          >
+            {holdTarget === name && shown && (
+              <div key={shown.kvId ?? shown.id} className={`relay-stage-hold-layer ${animClass}`}>
+                <HoldSlide
+                  id={shown.id}
+                  texts={layout.holdTexts}
+                  image={shown.customImage ?? layout.holdImages?.[shown.id]}
+                />
+              </div>
+            )}
+            {standby && (
+              <div className="relay-deck-standby">
+                <img src={standby} alt={`ภาพพักจอ ${label(name, rect.name)}`} />
+              </div>
+            )}
+            {!(standby && layout.deckStandby?.[name]) && (
+              <StageMedia
+                stream={stream}
+                layer={rect}
+                aspect={layout.aspect}
+                caption={name === "translation" ? caption : ""}
+                fontScale={layout.fontScale}
+                onSourceSize={onSourceSize ? (size) => onSourceSize(name, size) : undefined}
+              />
+            )}
+            {!stream && !standby && !(name === "translation" && caption) && editable && (
+              <div className="relay-stage-layer-empty relay-empty-overlay">
+                {name === "presentation" ? <FileVideo2 size={20} /> : <Languages size={20} />}
+                <span>รอภาพจากจอ {sourceTitle(name, rect.name)}</span>
+              </div>
+            )}
+            {editable && (
+              <>
+                <span className="relay-stage-layer-tag">
+                  {label(name, rect.name)} · Mask{active && <Move size={11} />}
+                </span>
+                {active &&
+                  editMode === "mask" &&
+                  !rect.locked &&
+                  MASK_HANDLES.map((c) => (
+                    <span
+                      key={c}
+                      role="button"
+                      aria-label={`ปรับ Mask ${label(name, rect.name)} ขอบ ${c}`}
+                      className={`relay-stage-handle relay-stage-handle-${c}`}
+                      onPointerDown={begin(name, c)}
+                      onPointerMove={move}
+                      onPointerUp={end}
+                      onPointerCancel={end}
+                      onLostPointerCapture={end}
+                    />
+                  ))}
+              </>
+            )}
+          </div>
+        );
+      })}
+    </>
+  );
 
   return (
     <div ref={stageRef} className={`relay-stage-frame ${className ?? ""}`}>
       <div
         ref={innerRef}
-        className={`relay-stage-box${dragging ? " is-dragging" : ""}`}
+        className={`relay-stage-box${dragging ? " is-dragging" : ""}${dockCaptions ? " has-caption-dock" : ""}`}
         style={
           {
             aspectRatio: `${layout.aspect.w} / ${layout.aspect.h}`,
             "--stage-fit-width": `${(100 * layout.aspect.w) / layout.aspect.h}cqh`,
             "--stage-fit-height": `${(100 * layout.aspect.h) / layout.aspect.w}cqw`,
+            "--tr-ms": `${layout.transitionMs ?? 450}ms`,
           } as React.CSSProperties
         }
       >
-        {guides && streams[layout.activeLayer] && (
-          <div className="relay-content-ghost" style={{ clipPath: ghostClip }}>
-            <div style={{ position: "absolute", ...contentStyle }}>
-              <SourcePlane stream={streams[layout.activeLayer] ?? null} layer={selected} />
+        {dockCaptions ? (
+          <div
+            className={`relay-stage-dock-layout${layout.captions?.style.position === "top" ? " is-caption-top" : ""}`}
+          >
+            <div className="relay-stage-dock-media">
+              <div
+                className="relay-stage-dock-viewport"
+                style={{ aspectRatio: `${layout.aspect.w} / ${layout.aspect.h}` }}
+              >
+                {stageLayers}
+              </div>
+            </div>
+            <div className="relay-stage-caption-dock">
+              <CaptionOverlay track={layout.captions} />
             </div>
           </div>
+        ) : (
+          <>
+            {stageLayers}
+            {showCaptions && <CaptionOverlay track={layout.captions} />}
+          </>
         )}
-        {names.map((name) => {
-          const rect = layout.layers[name];
-          if (!rect.visible && (!editable || layout.activeLayer !== name)) return null;
-          const stream = streams[name] ?? null;
-          const active = editable && layout.activeLayer === name;
-          const standby = deckStandbyImage(layout, name, !!stream);
-          return (
-            <div
-              key={name}
-              className={`relay-stage-layer relay-stage-layer-${name}${active ? " is-active" : ""}${editable ? " is-editable" : ""}${rect.knockout ? " is-knockout" : ""}${!rect.visible ? " is-hidden-layer" : ""}`}
-              style={{
-                left: `${rect.x}%`,
-                top: `${rect.y}%`,
-                width: `${rect.width}%`,
-                height: `${rect.height}%`,
-                zIndex: rect.z,
-                opacity: (rect.opacity ?? 100) / 100,
-              }}
-              onPointerDown={editMode === "content" ? () => onSelect?.(name) : begin(name, "move")}
-              onPointerMove={move}
-              onPointerUp={end}
-              onPointerCancel={end}
-              onLostPointerCapture={end}
-            >
-              {holdTarget === name && shown && (
-                <div key={shown.id} className={`relay-stage-hold-layer ${animClass}`}>
-                  <HoldSlide
-                    id={shown.id}
-                    texts={layout.holdTexts}
-                    image={layout.holdImages?.[shown.id]}
-                  />
-                </div>
-              )}
-              {standby && (
-                <div className="relay-deck-standby">
-                  <img src={standby} alt={`ภาพพักจอ ${label(name, rect.name)}`} />
-                </div>
-              )}
-              {!(standby && layout.deckStandby?.[name]) && (
-                <StageMedia
-                  stream={stream}
-                  layer={rect}
-                  aspect={layout.aspect}
-                  caption={name === "translation" ? caption : ""}
-                  fontScale={layout.fontScale}
-                  onSourceSize={onSourceSize ? (size) => onSourceSize(name, size) : undefined}
-                />
-              )}
-              {!stream && !standby && !(name === "translation" && caption) && editable && (
-                <div className="relay-stage-layer-empty relay-empty-overlay">
-                  {name === "presentation" ? <FileVideo2 size={20} /> : <Languages size={20} />}
-                  <span>รอภาพจากจอ {sourceTitle(name, rect.name)}</span>
-                </div>
-              )}
-              {editable && (
-                <>
-                  <span className="relay-stage-layer-tag">
-                    {label(name, rect.name)} · Mask{active && <Move size={11} />}
-                  </span>
-                  {active &&
-                    editMode === "mask" &&
-                    !rect.locked &&
-                    MASK_HANDLES.map((c) => (
-                      <span
-                        key={c}
-                        role="button"
-                        aria-label={`ปรับ Mask ${label(name, rect.name)} ขอบ ${c}`}
-                        className={`relay-stage-handle relay-stage-handle-${c}`}
-                        onPointerDown={begin(name, c)}
-                        onPointerMove={move}
-                        onPointerUp={end}
-                        onPointerCancel={end}
-                        onLostPointerCapture={end}
-                      />
-                    ))}
-                </>
-              )}
-            </div>
-          );
-        })}
-        {holdTarget !== "stage" && !layout.blackout && <CaptionOverlay track={layout.captions} />}
         {guides && (
           <div
             className={`relay-content-guide${editMode === "content" ? " is-editing" : ""}`}
@@ -303,11 +351,11 @@ export function StageCanvas({
           </div>
         )}
         {holdTarget === "stage" && shown && (
-          <div key={shown.id} className={`relay-stage-hold-full ${animClass}`}>
+          <div key={shown.kvId ?? shown.id} className={`relay-stage-hold-full ${animClass}`}>
             <HoldSlide
               id={shown.id}
               texts={layout.holdTexts}
-              image={layout.holdImages?.[shown.id]}
+              image={shown.customImage ?? layout.holdImages?.[shown.id]}
             />
           </div>
         )}

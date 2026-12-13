@@ -2,18 +2,23 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
 import { HOLD_IMG_KEY, HOLD_KEY, TEMPLATE_KEY, loadTemplates, type StageTemplate } from "@/lib/stage-layout";
+import { kvStorageKey } from "@/lib/kv-library";
 
 export type RoomState = {
   holdTexts?: unknown;
   holdImages?: unknown;
   quickSlots?: unknown;
   program?: unknown;
+  kvItems?: unknown;
+  transition?: unknown;
+  transitionMs?: number | undefined;
 };
 export type TranslationSettings = { source: string; target: string; glossary: string };
 export const DEFAULT_TRANSLATION: TranslationSettings = { source: "th", target: "en", glossary: "" };
 
 const slotsKey = (roomId: string) => `relay-slots-${roomId}`;
 const programKey = (roomId: string) => `relay-program-${roomId}`;
+export const transitionKey = (roomId: string) => `relay-transition-${roomId}`;
 const MIGRATED = "relay-templates-migrated";
 
 /**
@@ -54,6 +59,13 @@ export function useRoomSync(roomId: string) {
           if (state.holdTexts) localStorage.setItem(HOLD_KEY, JSON.stringify(state.holdTexts));
           if (state.holdImages) localStorage.setItem(HOLD_IMG_KEY, JSON.stringify(state.holdImages));
           if (state.quickSlots) localStorage.setItem(slotsKey(roomId), JSON.stringify(state.quickSlots));
+          if (Array.isArray(state.kvItems))
+            localStorage.setItem(kvStorageKey(roomId), JSON.stringify(state.kvItems));
+          if (state.transition || state.transitionMs)
+            localStorage.setItem(
+              transitionKey(roomId),
+              JSON.stringify({ transition: state.transition, transitionMs: state.transitionMs }),
+            );
           if (state.program && !sessionStorage.getItem(programKey(roomId)))
             sessionStorage.setItem(programKey(roomId), JSON.stringify(state.program));
           setTranslation({ ...DEFAULT_TRANSLATION, ...((room.translation ?? {}) as Partial<TranslationSettings>) });

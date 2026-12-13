@@ -1,0 +1,486 @@
+import { useState } from "react";
+import { Eye, ImagePlus, Pin, Plus, Trash2, Tv, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  KV_CATEGORY_LABELS,
+  activeKvVariant,
+  formatAspectLabel,
+  measureImageUrl,
+  readFileAsDataUrl,
+  resolutionBadge,
+  sortKvItems,
+  type KvCategory,
+  type KvItem,
+  type KvVariant,
+} from "@/lib/kv-library";
+import { HOLD_IMAGE_MAX_BYTES, HOLD_IMAGE_TYPES, type HoldSlideId } from "@/lib/stage-layout";
+
+type Props = {
+  items: KvItem[];
+  activeHoldId?: string | null;
+  uploading?: boolean;
+  onChange: (next: KvItem[]) => void;
+  onGoLive: (item: KvItem, variant?: KvVariant) => void;
+  onClearLive: () => void;
+  onUploadFile?: (slide: HoldSlideId | "kv", file: File) => Promise<string | undefined>;
+  onNotice?: (message: string) => void;
+};
+
+export function KvLibraryPanel({
+  items,
+  activeHoldId,
+  uploading = false,
+  onChange,
+  onGoLive,
+  onClearLive,
+  onUploadFile,
+  onNotice,
+}: Props) {
+  const [filter, setFilter] = useState<"all" | "pinned" | KvCategory>("all");
+  const [adding, setAdding] = useState(false);
+  const [newTitle, setNewTitle] = useState("");
+  const [newSubtitle, setNewSubtitle] = useState("");
+  const [newCategory, setNewCategory] = useState<KvCategory>("speaker");
+  const [newNote, setNewNote] = useState("");
+  const [newFile, setNewFile] = useState<File | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [previewId, setPreviewId] = useState<string | null>(null);
+
+  const sorted = sortKvItems(items);
+  const visibleItems = sorted.filter((item) => {
+    if (filter === "all") return true;
+    if (filter === "pinned") return item.pinned;
+    return item.category === filter;
+  });
+
+  const previewItem = items.find((i) => i.id === previewId) ?? null;
+
+  const buildVariantFromFile = async (file: File, builtInHoldId?: HoldSlideId): Promise<KvVariant | null> => {
+    if (!HOLD_IMAGE_TYPES.includes(file.type) || file.size > HOLD_IMAGE_MAX_BYTES) {
+      onNotice?.("รองรับภาพ PNG / JPEG / WebP ขนาดไม่เกิน 5 MB");
+      return null;
+    }
+    const localDataUrl = await readFileAsDataUrl(file);
+    const dims = await measureImageUrl(localDataUrl);
+    let url = localDataUrl;
+    if (onUploadFile) {
+      const uploaded = await onUploadFile(builtInHoldId ?? "kv", file);
+      if (uploaded) url = uploaded;
+    }
+    const aspectLabel = formatAspectLabel(dims.width, dims.height);
+    return {
+      id: crypto.randomUUID(),
+      label: resolutionBadge({ width: dims.width, height: dims.height, aspectLabel }),
+      width: dims.width,
+      height: dims.height,
+      aspectLabel,
+      url,
+      fileName: file.name,
+    };
+  };
+
+  const addItem = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newTitle.trim()) return;
+    setBusy(true);
+    try {
+      const variants: KvVariant[] = [];
+      if (newFile) {
+        const v = await buildVariantFromFile(newFile);
+        if (v) variants.push(v);
+      }
+      const created: KvItem = {
+        id: crypto.randomUUID(),
+        title: newTitle.trim(),
+        subtitle: newSubtitle.trim(),
+        category: newCategory,
+        note: newNote.trim(),
+        pinned: false,
+        activeVariantId: variants[0]?.id,
+        variants,
+        updatedAt: Date.now(),
+      };
+      onChange([created, ...items]);
+      setNewTitle("");
+      setNewSubtitle("");
+      setNewNote("");
+      setNewFile(null);
+      setAdding(false);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const updateItem = (id: string, patch: Partial<KvItem>) => {
+    onChange(
+      items.map((item) => (item.id === id ? { ...item, ...patch, updatedAt: Date.now() } : item)),
+    );
+  };
+
+  const addResolutionVariant = async (item: KvItem, file: File | undefined) => {
+    if (!file) return;
+    setBusy(true);
+    try {
+      const variant = await buildVariantFromFile(file, item.builtInHoldId);
+      if (!variant) return;
+      updateItem(item.id, {
+        variants: [...item.variants, variant],
+        activeVariantId: variant.id,
+      });
+      onNotice?.(`เพิ่มความละเอียด ${variant.label} ให้ "${item.title}" แล้ว`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const removeVariant = (item: KvItem, variantId: string) => {
+    const remaining = item.variants.filter((v) => v.id !== variantId);
+    updateItem(item.id, {
+      variants: remaining,
+      activeVariantId: item.activeVariantId === variantId ? remaining[0]?.id : item.activeVariantId,
+    });
+  };
+
+  const deleteItem = (id: string) => {
+    onChange(items.filter((item) => item.id !== id));
+    if (previewId === id) setPreviewId(null);
+  };
+
+  return (
+    <section className="control-card kv-panel">
+      <div className="control-section-heading">
+        <div>
+          <h2>KV · คลังภาพพักหน้าจอ &amp; รูป Speaker</h2>
+          <p className="control-muted">
+            จัดการภาพพักจอและรูป Speaker เป็นตาราง รองรับหลายความละเอียดต่อ 1 ภาพ ปักหมุดขึ้นแถบ Live และดูตัวอย่างก่อนออกจอได้
+          </p>
+        </div>
+        <Button type="button" onClick={() => setAdding((v) => !v)}>
+          <Plus size={16} /> {adding ? "ปิดฟอร์ม" : "เพิ่ม KV / รูป Speaker"}
+        </Button>
+      </div>
+
+      <div className="kv-filter-row" role="group" aria-label="กรองรายการ KV">
+        {(
+          [
+            ["all", `ทั้งหมด (${items.length})`],
+            ["pinned", `ปักหมุด (${items.filter((i) => i.pinned).length})`],
+            ["hold", KV_CATEGORY_LABELS.hold],
+            ["speaker", KV_CATEGORY_LABELS.speaker],
+            ["intermission", KV_CATEGORY_LABELS.intermission],
+          ] as const
+        ).map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            className={`kv-filter-pill${filter === key ? " is-active" : ""}`}
+            onClick={() => setFilter(key)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {adding && (
+        <form className="kv-add-form" onSubmit={(e) => void addItem(e)}>
+          <div className="kv-add-grid">
+            <label>
+              ชื่อ KV / ชื่อ Speaker *
+              <input
+                required
+                maxLength={80}
+                placeholder="เช่น Keynote · ดร.สมชาย ใจดี หรือ พักเบรก 15 นาที"
+                value={newTitle}
+                onChange={(e) => setNewTitle(e.target.value)}
+              />
+            </label>
+            <label>
+              หมวดหมู่
+              <select
+                value={newCategory}
+                onChange={(e) => setNewCategory(e.target.value as KvCategory)}
+              >
+                <option value="speaker">รูป Speaker</option>
+                <option value="hold">ภาพพักหน้าจอ</option>
+                <option value="intermission">สไลด์คั่น / อื่นๆ</option>
+              </select>
+            </label>
+            <label>
+              ข้อความรอง (กรณีไม่มีภาพ)
+              <input
+                maxLength={120}
+                placeholder="เช่น หัวข้อบรรยาย หรือ ตำแหน่งวิทยากร"
+                value={newSubtitle}
+                onChange={(e) => setNewSubtitle(e.target.value)}
+              />
+            </label>
+            <label>
+              หมายเหตุสำหรับทีมคุมเวที
+              <input
+                maxLength={160}
+                placeholder="เช่น เปิดก่อนช่วงบ่าย 13:30 · ใช้กับจอ LED 32:9"
+                value={newNote}
+                onChange={(e) => setNewNote(e.target.value)}
+              />
+            </label>
+          </div>
+          <div className="kv-add-actions">
+            <label className="control-file-button">
+              <ImagePlus size={15} className="mr-1.5" />
+              {newFile ? `ไฟล์: ${newFile.name}` : "อัปโหลดภาพความละเอียดแรก (ตรวจขนาดอัตโนมัติ)"}
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                onChange={(e) => setNewFile(e.target.files?.[0] ?? null)}
+              />
+            </label>
+            <Button type="submit" disabled={busy || uploading || !newTitle.trim()}>
+              บันทึกรายการ KV
+            </Button>
+          </div>
+        </form>
+      )}
+
+      <div className="kv-table-wrap">
+        <table className="kv-table">
+          <thead>
+            <tr>
+              <th scope="col" className="w-12">ปักหมุด</th>
+              <th scope="col" className="w-36">ตัวอย่าง</th>
+              <th scope="col">ชื่อ &amp; หมวดหมู่</th>
+              <th scope="col">ความละเอียดภาพ (หลายขนาด)</th>
+              <th scope="col">หมายเหตุ</th>
+              <th scope="col" className="w-48">จัดการ</th>
+            </tr>
+          </thead>
+          <tbody>
+            {visibleItems.map((item) => {
+              const active = activeKvVariant(item);
+              const isLive = activeHoldId === item.id || activeHoldId === item.builtInHoldId;
+              return (
+                <tr key={item.id} className={isLive ? "is-live-row" : undefined}>
+                  <td>
+                    <button
+                      type="button"
+                      aria-label={item.pinned ? `เลิกปักหมุด ${item.title}` : `ปักหมุด ${item.title}`}
+                      aria-pressed={item.pinned}
+                      className={`kv-pin-btn${item.pinned ? " is-pinned" : ""}`}
+                      onClick={() => updateItem(item.id, { pinned: !item.pinned })}
+                      title={item.pinned ? "ปักหมุดไว้บนแถบ Live แล้ว" : "ปักหมุดขึ้นแถบ Live"}
+                    >
+                      <Pin size={15} />
+                    </button>
+                  </td>
+                  <td>
+                    <button
+                      type="button"
+                      className="kv-thumb"
+                      onClick={() => setPreviewId(item.id)}
+                      title="คลิกเพื่อดูตัวอย่างเต็ม"
+                    >
+                      {active ? (
+                        <img src={active.url} alt={item.title} />
+                      ) : (
+                        <span className="kv-thumb-text">{item.title}</span>
+                      )}
+                      {active && <span className="kv-thumb-res">{active.aspectLabel}</span>}
+                    </button>
+                  </td>
+                  <td>
+                    <div className="kv-title-cell">
+                      <input
+                        className="kv-inline-input is-title"
+                        aria-label={`ชื่อ ${item.title}`}
+                        value={item.title}
+                        maxLength={80}
+                        onChange={(e) => updateItem(item.id, { title: e.target.value })}
+                      />
+                      <span className={`kv-cat-badge is-${item.category}`}>
+                        {KV_CATEGORY_LABELS[item.category]}
+                      </span>
+                      {isLive && <span className="kv-live-badge">● ON AIR</span>}
+                    </div>
+                  </td>
+                  <td>
+                    <div className="kv-res-list">
+                      {item.variants.length === 0 && (
+                        <span className="control-muted text-xs">ยังไม่มีไฟล์ภาพ (แสดงสไลด์ข้อความ)</span>
+                      )}
+                      {item.variants.map((v) => (
+                        <span
+                          key={v.id}
+                          className={`kv-res-chip${active?.id === v.id ? " is-active" : ""}`}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => updateItem(item.id, { activeVariantId: v.id })}
+                            title={`เลือกใช้ความละเอียด ${v.label}`}
+                          >
+                            {resolutionBadge(v)}
+                          </button>
+                          <button
+                            type="button"
+                            className="kv-res-remove"
+                            aria-label={`ลบความละเอียด ${v.label}`}
+                            onClick={() => removeVariant(item, v.id)}
+                          >
+                            <X size={11} />
+                          </button>
+                        </span>
+                      ))}
+                      <label className="kv-add-res-btn">
+                        <ImagePlus size={12} /> + เพิ่มความละเอียด
+                        <input
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp"
+                          disabled={busy || uploading}
+                          onChange={(e) => {
+                            void addResolutionVariant(item, e.target.files?.[0]);
+                            e.target.value = "";
+                          }}
+                        />
+                      </label>
+                    </div>
+                  </td>
+                  <td>
+                    <input
+                      className="kv-inline-input"
+                      aria-label={`หมายเหตุ ${item.title}`}
+                      placeholder="เพิ่มหมายเหตุ…"
+                      maxLength={160}
+                      value={item.note}
+                      onChange={(e) => updateItem(item.id, { note: e.target.value })}
+                    />
+                  </td>
+                  <td>
+                    <div className="kv-row-actions">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setPreviewId(item.id)}
+                      >
+                        <Eye size={14} /> Preview
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={isLive ? "destructive" : "default"}
+                        onClick={() => (isLive ? onClearLive() : onGoLive(item, active))}
+                      >
+                        <Tv size={14} /> {isLive ? "ปิด" : "LIVE"}
+                      </Button>
+                      {!item.builtInHoldId && (
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="ghost"
+                          aria-label={`ลบ ${item.title}`}
+                          onClick={() => deleteItem(item.id)}
+                        >
+                          <Trash2 size={14} />
+                        </Button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+            {visibleItems.length === 0 && (
+              <tr>
+                <td colSpan={6} className="kv-empty-cell">
+                  ยังไม่มีรายการในหมวดนี้ กดปุ่ม “เพิ่ม KV / รูป Speaker” เพื่อเริ่มต้น
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {previewItem && (
+        <div
+          className="kv-preview-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`ตัวอย่าง ${previewItem.title}`}
+          onClick={() => setPreviewId(null)}
+        >
+          <div className="kv-preview-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="kv-preview-head">
+              <div>
+                <span className={`kv-cat-badge is-${previewItem.category}`}>
+                  {KV_CATEGORY_LABELS[previewItem.category]}
+                </span>
+                <h3>{previewItem.title}</h3>
+                {previewItem.note && <p className="control-muted text-sm">{previewItem.note}</p>}
+              </div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label="ปิดหน้าต่างตัวอย่าง"
+                onClick={() => setPreviewId(null)}
+              >
+                <X size={18} />
+              </Button>
+            </div>
+
+            {previewItem.variants.length > 0 && (
+              <div className="kv-res-list mb-3">
+                {previewItem.variants.map((v) => {
+                  const isSelected = activeKvVariant(previewItem)?.id === v.id;
+                  return (
+                    <button
+                      key={v.id}
+                      type="button"
+                      className={`kv-filter-pill${isSelected ? " is-active" : ""}`}
+                      onClick={() => updateItem(previewItem.id, { activeVariantId: v.id })}
+                    >
+                      {resolutionBadge(v)}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            <div className="kv-preview-stage">
+              {activeKvVariant(previewItem) ? (
+                <img
+                  src={activeKvVariant(previewItem)!.url}
+                  alt={previewItem.title}
+                />
+              ) : (
+                <div className="kv-preview-fallback">
+                  <strong>{previewItem.title}</strong>
+                  <p>{previewItem.subtitle || "สไลด์ข้อความพักหน้าจอ"}</p>
+                </div>
+              )}
+            </div>
+
+            <div className="kv-preview-foot">
+              <span className="control-muted text-xs">
+                {activeKvVariant(previewItem)
+                  ? `ความละเอียดที่เลือก: ${resolutionBadge(activeKvVariant(previewItem)!)}`
+                  : "ยังไม่มีไฟล์ภาพ — แสดงเป็นสไลด์ข้อความ"}
+              </span>
+              <div className="flex items-center gap-2">
+                <Button type="button" variant="outline" onClick={() => setPreviewId(null)}>
+                  ปิด
+                </Button>
+                <Button
+                  type="button"
+                  onClick={() => {
+                    onGoLive(previewItem, activeKvVariant(previewItem));
+                    setPreviewId(null);
+                  }}
+                >
+                  <Tv size={15} /> ส่งขึ้นจอ LIVE ทันที
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}

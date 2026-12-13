@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type SetStateAction } from "react";
 import { Link } from "@tanstack/react-router";
+import { Captions, CaptionsOff, Copy, ExternalLink, Mic, MicOff, PanelBottom, PanelTop } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { useStageHistory } from "@/hooks/use-stage-history";
@@ -54,12 +55,24 @@ import { LayerGeometryControls } from "./LayerGeometryControls";
 import { TemplatePreview } from "./TemplatePreview";
 import { CaptionControls } from "./CaptionControls";
 import { CaptionAppearance } from "./CaptionAppearance";
-import { GeminiDock } from "./GeminiDock";
+import { GeminiDock, type DockAudioState } from "./GeminiDock";
+import { micKindLabel } from "@/lib/remote-mic";
 import { AccountMenu } from "@/components/AccountMenu";
-import { useRoomSync } from "@/lib/account-sync";
+import { transitionKey, useRoomSync } from "@/lib/account-sync";
 import { useRoomWallet } from "@/hooks/use-room-wallet";
 import { WalletBadge } from "@/components/present/WalletBadge";
 import { ShowToolbar } from "./ShowToolbar";
+import { KvLibraryPanel } from "./KvLibraryPanel";
+import { TransitionPanel } from "./TransitionPanel";
+import {
+  activeKvVariant,
+  loadKvLibrary,
+  resolutionBadge,
+  saveKvLibrary,
+  sortKvItems,
+  type KvItem,
+  type KvVariant,
+} from "@/lib/kv-library";
 
 export function ControlRoom({ roomId }: { roomId: string }) {
   const history = useStageHistory();
@@ -72,10 +85,19 @@ export function ControlRoom({ roomId }: { roomId: string }) {
   const [restored, setRestored] = useState(false);
   const [tab, setTab] = useState("live");
   const [mode, setMode] = useState<StageEditMode>("mask");
+  const [autoLive, setAutoLive] = useState(false);
+  const [dockMuted, setDockMuted] = useState(false);
+  const [dockAudio, setDockAudio] = useState<DockAudioState>({
+    status: "idle",
+    sourceKind: "local",
+    sourceName: "ไมค์เครื่องนี้",
+    muted: false,
+  });
   const [zoom, setZoom] = useState(0);
   const [notice, setNotice] = useState("");
   const [templates, setTemplates] = useState<StageTemplate[]>([]);
   const [templateName, setTemplateName] = useState("");
+  const [kvItems, setKvItems] = useState<KvItem[]>([]);
   const [uploading, setUploading] = useState(false);
   const workspace = useRef<HTMLDivElement | null>(null);
   const commit = useCallback((action: SetStateAction<StageLayout>) => {
@@ -113,8 +135,21 @@ export function ControlRoom({ roomId }: { roomId: string }) {
       holdImages: draft.holdImages,
       quickSlots: draft.quickSlots,
       program,
+      kvItems,
+      transition: draft.transition,
+      transitionMs: draft.transitionMs,
     });
-  }, [draft.holdTexts, draft.holdImages, draft.quickSlots, program, restored, saveState]);
+  }, [
+    draft.holdTexts,
+    draft.holdImages,
+    draft.quickSlots,
+    draft.transition,
+    draft.transitionMs,
+    kvItems,
+    program,
+    restored,
+    saveState,
+  ]);
   useEffect(() => {
     if (!sync.ready) return;
     setTemplates(loadTemplates(localStorage));
@@ -122,11 +157,26 @@ export function ControlRoom({ roomId }: { roomId: string }) {
       const holdTexts = JSON.parse(localStorage.getItem(HOLD_KEY) ?? "null");
       const holdImages = JSON.parse(localStorage.getItem(HOLD_IMG_KEY) ?? "null");
       const quickSlots = JSON.parse(localStorage.getItem(`relay-slots-${roomId}`) ?? "null");
+      const savedTransition = JSON.parse(localStorage.getItem(transitionKey(roomId)) ?? "null") as {
+        transition?: StageLayout["transition"];
+        transitionMs?: number;
+      } | null;
       const savedProgram = JSON.parse(sessionStorage.getItem(`relay-program-${roomId}`) ?? "null");
       if (savedProgram?.layers && savedProgram?.aspect?.w > 0 && savedProgram?.aspect?.h > 0) {
         const recovered = normalizeLayout(savedProgram as StageLayout);
-        commit(recovered);
-        setDraft(recovered, false);
+        const withTransition = {
+          ...recovered,
+          ...(savedTransition?.transition ? { transition: savedTransition.transition } : {}),
+          ...(savedTransition?.transitionMs ? { transitionMs: savedTransition.transitionMs } : {}),
+        };
+        commit(withTransition);
+        setDraft(withTransition, false);
+      } else if (savedTransition?.transition || savedTransition?.transitionMs) {
+        commit((current) => ({
+          ...current,
+          ...(savedTransition.transition ? { transition: savedTransition.transition } : {}),
+          ...(savedTransition.transitionMs ? { transitionMs: savedTransition.transitionMs } : {}),
+        }));
       }
       setDraft(
         (current) => ({
@@ -134,6 +184,8 @@ export function ControlRoom({ roomId }: { roomId: string }) {
           ...(holdTexts ? { holdTexts: { ...current.holdTexts, ...holdTexts } } : {}),
           ...(holdImages ? { holdImages } : {}),
           ...(Array.isArray(quickSlots) && quickSlots.length === 5 ? { quickSlots } : {}),
+          ...(savedTransition?.transition ? { transition: savedTransition.transition } : {}),
+          ...(savedTransition?.transitionMs ? { transitionMs: savedTransition.transitionMs } : {}),
         }),
         false,
       );
@@ -141,7 +193,12 @@ export function ControlRoom({ roomId }: { roomId: string }) {
       /* persisted settings are optional */
     }
     setRestored(true);
+    setKvItems(loadKvLibrary(roomId, programRef.current.holdTexts, programRef.current.holdImages));
   }, [roomId, setDraft, commit, sync.ready]);
+  useEffect(() => {
+    if (!restored || !autoLive) return;
+    commit((current) => takeScene(current, draft));
+  }, [autoLive, draft, restored, commit]);
   const streams = emptyStreams();
   for (const source of SOURCES)
     streams[source.id] =
@@ -161,7 +218,9 @@ export function ControlRoom({ roomId }: { roomId: string }) {
   const copy = async (view: RoomLinkView) => {
     try {
       await navigator.clipboard.writeText(joinInviteUrl(window.location.origin, roomId, view));
-      setNotice(`คัดลอกลิงก์ ${view === "presenter" ? "Presenter" : view} แล้ว`);
+      setNotice(
+        `คัดลอกลิงก์ ${view === "presenter" ? "Presenter" : view === "captions" ? "ซับแปลสด Realtime" : view} แล้ว`,
+      );
     } catch {
       setNotice("คัดลอกลิงก์ไม่สำเร็จ กรุณาเปิดลิงก์แล้วคัดลอกจากแถบที่อยู่");
     }
@@ -218,11 +277,11 @@ export function ControlRoom({ roomId }: { roomId: string }) {
       ...current,
       deckStandby: { ...current.deckStandby, [id]: !current.deckStandby?.[id] },
     }));
-  const upload = async (id: HoldSlideId | SourceId, file: File | undefined) => {
-    if (!file) return;
+  const upload = async (id: HoldSlideId | SourceId | "kv", file: File | undefined) => {
+    if (!file) return undefined;
     if (!HOLD_IMAGE_TYPES.includes(file.type) || file.size > HOLD_IMAGE_MAX_BYTES) {
       setNotice("ใช้ภาพ PNG/JPEG/WebP ขนาดไม่เกิน 5 MB");
-      return;
+      return undefined;
     }
     setUploading(true);
     try {
@@ -233,13 +292,52 @@ export function ControlRoom({ roomId }: { roomId: string }) {
       const result = await uploadHoldImage({
         data: { roomId, slide: id, type: file.type as "image/png", data: btoa(binary) },
       });
-      setImage(id, result.url);
+      if (id !== "kv") setImage(id, result.url);
+      return result.url;
     } catch {
       setNotice("อัปโหลดภาพพักจอไม่สำเร็จ กรุณาลองใหม่");
+      return undefined;
     } finally {
       setUploading(false);
     }
   };
+  const updateKvItems = (next: KvItem[]) => {
+    setKvItems(next);
+    saveKvLibrary(roomId, next);
+    // Sync built-in wait/title/technical titles back to holdTexts so shortcuts 1–3 stay in sync.
+    const builtIns = next.filter((item) => item.builtInHoldId);
+    if (builtIns.length) {
+      setDraft((current) => {
+        const holdTexts = { ...current.holdTexts };
+        for (const item of builtIns) {
+          const hid = item.builtInHoldId!;
+          holdTexts[hid] = { title: item.title, subtitle: item.subtitle };
+        }
+        localStorage.setItem(HOLD_KEY, JSON.stringify(holdTexts));
+        return { ...current, holdTexts };
+      });
+    }
+  };
+  const fireKvLive = (item: KvItem, variant?: KvVariant) => {
+    const selectedVariant = variant ?? activeKvVariant(item);
+    commit((current) => ({
+      ...current,
+      blackout: false,
+      hold: {
+        id: item.builtInHoldId ?? "title",
+        target: "stage",
+        customImage: selectedVariant?.url,
+        customTitle: item.title,
+        kvId: item.id,
+      },
+    }));
+    setNotice(`ส่ง KV "${item.title}" ขึ้นจอ LIVE แล้ว`);
+  };
+  const clearKvLive = () => {
+    commit((current) => ({ ...current, hold: null }));
+    setNotice("กลับไปแสดงภาพสดบน Program แล้ว");
+  };
+  const pinnedKvs = sortKvItems(kvItems).filter((i) => i.pinned);
   const allTemplates = [...BUILT_IN_TEMPLATES, ...templates];
   return (
     <main className="control-room">
@@ -307,7 +405,7 @@ export function ControlRoom({ roomId }: { roomId: string }) {
                 {program.blackout
                   ? "จอดำ"
                   : program.hold
-                    ? `พักจอ · ${program.holdTexts[program.hold.id].title}`
+                    ? `พักจอ · ${program.hold.customTitle || program.holdTexts[program.hold.id].title}`
                     : "LIVE"}
               </span>
               <span>
@@ -316,11 +414,39 @@ export function ControlRoom({ roomId }: { roomId: string }) {
               <span className={dirty ? "control-dirty" : "control-muted"}>
                 {dirty ? "● มี Preview รอส่ง" : "ฉากตรงกับ Program"}
               </span>
+              <span
+                className={`control-mic-source-pill is-${dockAudio.sourceKind}${dockAudio.status === "live" && !dockMuted ? " is-active" : ""}${dockMuted ? " is-muted" : ""}`}
+                title="แหล่งเสียงที่กำลังใช้แปลสดในห้องควบคุม"
+              >
+                {dockMuted ? <MicOff size={12} /> : <Mic size={12} />}
+                {micKindLabel(dockAudio.sourceKind)}
+                {dockAudio.sourceKind !== "local" ? ` · ${dockAudio.sourceName}` : ""}
+                {dockMuted ? " (ปิดไมค์อยู่)" : dockAudio.status === "live" ? " · กำลังแปล" : ""}
+              </span>
+              <button
+                type="button"
+                className={`control-mic-mute-chip${dockMuted ? " is-muted" : ""}`}
+                onClick={() => setDockMuted((m) => !m)}
+                aria-pressed={dockMuted}
+                title="ปิดหรือเปิดไมค์ของ Dock แปลสดจากหน้านี้ได้ทันที"
+              >
+                {dockMuted ? "เปิดไมค์ Dock" : "ปิดไมค์ Dock"}
+              </button>
             </p>
           </div>
-          <Button className="control-take" onClick={take}>
-            TAKE · ส่ง Preview ขึ้น LIVE <kbd>Space</kbd>
-          </Button>
+          <div className="control-take-group">
+            <label className="control-autolive-toggle" title="เปิดเพื่อให้อัปเดตออกจอ LIVE ทันทีที่ปรับเฟรมโดยไม่ต้องกด TAKE">
+              <input
+                type="checkbox"
+                checked={autoLive}
+                onChange={(e) => setAutoLive(e.target.checked)}
+              />
+              <span>ออกจอทันที (Auto-Live)</span>
+            </label>
+            <Button className="control-take" onClick={take}>
+              TAKE · ส่ง Preview ขึ้น LIVE <kbd>Space</kbd>
+            </Button>
+          </div>
         </div>
         {(notice || session.error) && (
           <p className={session.error ? "control-error" : "control-notice"} role="status">
@@ -330,12 +456,13 @@ export function ControlRoom({ roomId }: { roomId: string }) {
         <Tabs value={tab} onValueChange={setTab}>
           <TabsList className="control-main-tabs" aria-label="งานควบคุมเวที">
             <TabsTrigger value="live">Live</TabsTrigger>
-            <TabsTrigger value="links">ลิงก์</TabsTrigger>
             <TabsTrigger value="sources">Decks</TabsTrigger>
+            <TabsTrigger value="hold">KV</TabsTrigger>
+            <TabsTrigger value="transition">Transition</TabsTrigger>
             <TabsTrigger value="stage">จัดเวที</TabsTrigger>
-            <TabsTrigger value="templates">เทมเพลต</TabsTrigger>
-            <TabsTrigger value="hold">พักจอ</TabsTrigger>
             <TabsTrigger value="translate">แปลสด</TabsTrigger>
+            <TabsTrigger value="templates">เทมเพลต</TabsTrigger>
+            <TabsTrigger value="links">ลิงก์</TabsTrigger>
           </TabsList>
           <TabsContent value="live">
             <div className="control-monitor-grid">
@@ -376,9 +503,9 @@ export function ControlRoom({ roomId }: { roomId: string }) {
                   }}
                 >
                   <strong>{deckLabel(s.id)}</strong>
-                  <span className="control-source-row">
+                  <span className={`deck-status-pill${streams[s.id] ? " is-online" : " is-offline"}`}>
                     <span className={`control-source-dot${streams[s.id] ? " is-online" : ""}`} />
-                    {streams[s.id] ? "เชื่อมต่อ" : "ไม่มีสัญญาณ"}
+                    {streams[s.id] ? "Online" : "Offline"}
                   </span>
                   <span className="control-muted">
                     {program.deckStandby?.[s.id]
@@ -390,6 +517,57 @@ export function ControlRoom({ roomId }: { roomId: string }) {
                 </button>
               ))}
             </div>
+            {pinnedKvs.length > 0 && (
+              <section className="control-card kv-pinned-bar">
+                <div className="control-section-heading">
+                  <div>
+                    <h2>KV ปักหมุด · ส่งขึ้นจอ LIVE ด่วน</h2>
+                    <p className="control-muted">ภาพพักหน้าจอและรูป Speaker ที่ปักหมุดไว้จากแท็บ KV</p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {program.hold && (
+                      <Button size="sm" variant="destructive" onClick={clearKvLive}>
+                        กลับไปภาพสด
+                      </Button>
+                    )}
+                    <Button size="sm" variant="outline" onClick={() => setTab("hold")}>
+                      จัดการ KV ทั้งหมด
+                    </Button>
+                  </div>
+                </div>
+                <div className="kv-pinned-grid">
+                  {pinnedKvs.map((item) => {
+                    const variant = activeKvVariant(item);
+                    const isLive =
+                      program.hold?.kvId === item.id ||
+                      (!program.hold?.kvId && program.hold?.id === item.builtInHoldId);
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        className={`kv-pinned-card${isLive ? " is-live" : ""}`}
+                        onClick={() => (isLive ? clearKvLive() : fireKvLive(item, variant))}
+                      >
+                        <div className="kv-pinned-thumb">
+                          {variant ? (
+                            <img src={variant.url} alt={item.title} />
+                          ) : (
+                            <span>{item.title}</span>
+                          )}
+                        </div>
+                        <div className="kv-pinned-meta">
+                          <strong>{item.title}</strong>
+                          <small>
+                            {variant ? resolutionBadge(variant) : item.note || "สไลด์ข้อความ"}
+                          </small>
+                        </div>
+                        <span className="kv-pinned-status">{isLive ? "● ON AIR" : "ส่งขึ้นจอ"}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
             <details className="control-card">
               <summary>พักจอเฉพาะ Deck ด้วยสไลด์ข้อความ · คำสั่ง LIVE ทันที</summary>
               <label>
@@ -475,34 +653,208 @@ export function ControlRoom({ roomId }: { roomId: string }) {
                     </a>
                   </Button>
                 </li>
+                <li>
+                  <span
+                    className={`relay-connection-light${session.participants.some((p) => p.role === "translation-display") ? " is-online" : ""}`}
+                  />
+                  <strong>หน้าต่างซับแปลสด Realtime (แยกจอ)</strong>
+                  <span className="control-muted">เปิดเฉพาะซับแปลสดบนอีกหน้าต่าง จอเสริม หรือ OBS</span>
+                  <Button variant="outline" size="sm" onClick={() => void copy("captions")}>
+                    คัดลอกลิงก์
+                  </Button>
+                  <Button asChild variant="ghost" size="sm">
+                    <a href={roomPath(roomId, "captions")} target="_blank" rel="noreferrer">
+                      เปิด
+                    </a>
+                  </Button>
+                </li>
               </ul>
             </section>
           </TabsContent>
           <TabsContent value="translate" forceMount className="data-[state=inactive]:hidden">
-            <section className="control-card">
-              <h2>แปลสดด้วย Gemini Live</h2>
-              <p className="control-muted">
-                ใช้ไมค์ของเครื่องนี้ คำแปลขึ้นเป็นซับบน Program ทันที ปรับขนาดหรือซ่อนซับได้ในแท็บ
-                Live
-              </p>
-              <GeminiDock
-                roomId={roomId}
-                onWallet={wallet.setWallet}
-                ready={sync.ready}
-                active={tab === "translate"}
-                settings={sync.translation}
-                onSettings={sync.saveTranslation}
-                onPublish={publish}
-              />
-              <CaptionAppearance
-                track={program.captions ?? defaultCaption()}
-                onChange={setCaptions}
-              />
-            </section>
+            {(() => {
+              const captionTrack = program.captions ?? defaultCaption();
+              const captionPos = captionTrack.style.position ?? "bottom";
+              return (
+                <div className="translate-tab-stack">
+                  <section className="control-card">
+                    <div className="control-section-heading">
+                      <div>
+                        <h2>แปลสด &amp; ควบคุมซับบนจอ</h2>
+                        <p className="control-muted">
+                          เปิด/ปิดซับบนจอ เลือกตำแหน่งบน–ล่าง หรือแยกหน้าต่างซับแปลสดแบบ Realtime ออกไปวางอีกจอได้ทันที
+                        </p>
+                      </div>
+                      <Button
+                        type="button"
+                        variant={captionTrack.visible ? "default" : "outline"}
+                        aria-pressed={captionTrack.visible}
+                        onClick={() => setCaptions({ ...captionTrack, visible: !captionTrack.visible })}
+                      >
+                        {captionTrack.visible ? (
+                          <>
+                            <Captions size={16} /> ซับเปิดอยู่ · กดเพื่อปิด
+                          </>
+                        ) : (
+                          <>
+                            <CaptionsOff size={16} /> ซับปิดอยู่ · กดเพื่อเปิด
+                          </>
+                        )}
+                      </Button>
+                    </div>
+
+                    <div className="translate-quick-bar">
+                      <div className="translate-quick-group">
+                        <span>ตำแหน่งซับบนจอ Presenter</span>
+                        <div className="kv-filter-row mb-0" role="group" aria-label="ตำแหน่งซับบนจอ">
+                          <button
+                            type="button"
+                            className={`kv-filter-pill${captionPos === "top" ? " is-active" : ""}`}
+                            onClick={() =>
+                              setCaptions({
+                                ...captionTrack,
+                                style: { ...captionTrack.style, position: "top" },
+                              })
+                            }
+                          >
+                            <PanelTop size={13} className="inline mr-1" /> ด้านบน (Top)
+                          </button>
+                          <button
+                            type="button"
+                            className={`kv-filter-pill${captionPos === "bottom" ? " is-active" : ""}`}
+                            onClick={() =>
+                              setCaptions({
+                                ...captionTrack,
+                                style: { ...captionTrack.style, position: "bottom" },
+                              })
+                            }
+                          >
+                            <PanelBottom size={13} className="inline mr-1" /> ด้านล่าง (Bottom)
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="translate-quick-group">
+                        <span>หน้าต่างซับแปลสดแยกจอ (Realtime Window)</span>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Button
+                            type="button"
+                            size="sm"
+                            onClick={() => {
+                              window.open(
+                                roomPath(roomId, "captions"),
+                                `captions-${roomId}`,
+                                "popup,width=1100,height=340",
+                              );
+                            }}
+                          >
+                            <ExternalLink size={14} /> เปิดหน้าต่างซับแยก
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => void copy("captions")}
+                          >
+                            <Copy size={14} /> คัดลอกลิงก์ซับ Realtime
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+
+                    <GeminiDock
+                      roomId={roomId}
+                      onWallet={wallet.setWallet}
+                      ready={sync.ready}
+                      active={tab === "translate"}
+                      settings={sync.translation}
+                      onSettings={sync.saveTranslation}
+                      onPublish={publish}
+                      dockMuted={dockMuted}
+                      onDockMutedChange={setDockMuted}
+                      onAudioState={setDockAudio}
+                    />
+                    <CaptionAppearance track={captionTrack} onChange={setCaptions} />
+                  </section>
+                </div>
+              );
+            })()}
           </TabsContent>
           <TabsContent value="sources">
+            <section className="control-card mb-4">
+              <div className="control-section-heading">
+                <div>
+                  <h2>Decks · พรีวิวสัญญาณทุกจอแบบเรียลไทม์</h2>
+                  <p className="control-muted">
+                    ดูภาพสดและสถานะ Online / Offline ของทุก Deck พร้อมสั่งแสดงหรือซ่อนบน LIVE ได้ทันที
+                  </p>
+                </div>
+                <span className="deck-online-summary">
+                  Online {SOURCES.filter((s) => streams[s.id]).length} / {SOURCES.length} Decks
+                </span>
+              </div>
+              <div className="deck-preview-grid">
+                {SOURCES.map((s) => {
+                  const online = !!streams[s.id];
+                  const onProgram = program.layers[s.id].visible;
+                  const isSelected = active === s.id;
+                  return (
+                    <article
+                      key={s.id}
+                      className={`deck-preview-card${isSelected ? " is-selected" : ""}${online ? " is-online" : ""}`}
+                    >
+                      <div className="deck-preview-media" onClick={() => select(s.id)}>
+                        {online ? (
+                          <CroppedVideo stream={streams[s.id]!} />
+                        ) : draft.holdImages?.[s.id] ? (
+                          <img
+                            className="control-deck-standby-preview"
+                            src={draft.holdImages[s.id]}
+                            alt={`ภาพพักจอ ${deckLabel(s.id)}`}
+                          />
+                        ) : (
+                          <div className="deck-preview-offline">
+                            <span>ไม่มีสัญญาณภาพ</span>
+                          </div>
+                        )}
+                        <span className={`deck-status-pill is-overlay${online ? " is-online" : " is-offline"}`}>
+                          <span className={`control-source-dot${online ? " is-online" : ""}`} />
+                          {online ? "Online" : "Offline"}
+                        </span>
+                      </div>
+                      <div className="deck-preview-body">
+                        <div className="deck-preview-title">
+                          <strong>{sourceTitle(s.id, draft.layers[s.id].name)}</strong>
+                          <span className="control-muted text-xs">{deckLabel(s.id)}</span>
+                        </div>
+                        <div className="deck-preview-actions">
+                          <Button
+                            size="sm"
+                            variant={onProgram ? "default" : "outline"}
+                            onClick={() =>
+                              commit((current) => ({
+                                ...current,
+                                layers: {
+                                  ...current.layers,
+                                  [s.id]: { ...current.layers[s.id], visible: !onProgram },
+                                },
+                              }))
+                            }
+                          >
+                            {onProgram ? "บน LIVE" : "แสดงบน LIVE"}
+                          </Button>
+                          <Button size="sm" variant="ghost" onClick={() => select(s.id)}>
+                            ตั้งค่า
+                          </Button>
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            </section>
             <section className="control-card">
-              <h2>Decks</h2>
+              <h2>ตั้งค่าราย Deck</h2>
               <p className="control-muted">
                 เลือกดูและตั้งค่าได้ทีละ Deck · การเลือกแท็บไม่เปลี่ยนภาพบน LIVE
               </p>
@@ -700,6 +1052,9 @@ export function ControlRoom({ roomId }: { roomId: string }) {
                       onSelect={select}
                       onChangeLayer={changeLayer}
                       onSourceSize={sourceSize}
+                      onDoubleClickLayer={() =>
+                        setMode((current) => (current === "content" ? "mask" : "content"))
+                      }
                       onEditStart={history.beginEdit}
                       onEditEnd={history.endEdit}
                     />
@@ -992,61 +1347,47 @@ export function ControlRoom({ roomId }: { roomId: string }) {
             </section>
           </TabsContent>
           <TabsContent value="hold">
-            <section className="control-card">
-              <h2>เตรียมพักจอ · ใช้หลัง TAKE</h2>
-              <div className="control-form-row">
-                {(["wait", "title", "technical"] as const).map((id) => (
-                  <div key={id}>
-                    <label>
-                      หัวข้อ {id}
-                      <input
-                        value={draft.holdTexts[id].title}
-                        onChange={(e) =>
-                          setDraft((current) => {
-                            const holdTexts = {
-                              ...current.holdTexts,
-                              [id]: { ...current.holdTexts[id], title: e.target.value },
-                            };
-                            localStorage.setItem(HOLD_KEY, JSON.stringify(holdTexts));
-                            return { ...current, holdTexts };
-                          })
-                        }
-                      />
-                    </label>
-                    <label>
-                      ข้อความรอง
-                      <input
-                        value={draft.holdTexts[id].subtitle}
-                        onChange={(e) =>
-                          setDraft((current) => {
-                            const holdTexts = {
-                              ...current.holdTexts,
-                              [id]: { ...current.holdTexts[id], subtitle: e.target.value },
-                            };
-                            localStorage.setItem(HOLD_KEY, JSON.stringify(holdTexts));
-                            return { ...current, holdTexts };
-                          })
-                        }
-                      />
-                    </label>
-                    <label>
-                      ภาพพักจอ
-                      <input
-                        type="file"
-                        accept="image/png,image/jpeg,image/webp"
-                        disabled={uploading}
-                        onChange={(e) => void upload(id, e.target.files?.[0])}
-                      />
-                    </label>
-                    {draft.holdImages?.[id] && (
-                      <Button variant="outline" onClick={() => removeImage(id)}>
-                        ใช้ข้อความแทนภาพ
-                      </Button>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </section>
+            <KvLibraryPanel
+              items={kvItems}
+              activeHoldId={program.hold?.kvId ?? program.hold?.id ?? null}
+              uploading={uploading}
+              onChange={updateKvItems}
+              onGoLive={fireKvLive}
+              onClearLive={clearKvLive}
+              onUploadFile={(slide, file) => upload(slide, file)}
+              onNotice={setNotice}
+            />
+          </TabsContent>
+          <TabsContent value="transition">
+            <TransitionPanel
+              value={draft.transition ?? "fade"}
+              durationMs={draft.transitionMs ?? 450}
+              onChange={(transition) => {
+                setDraft((current) => ({ ...current, transition }));
+                commit((current) => ({ ...current, transition }));
+                try {
+                  localStorage.setItem(
+                    transitionKey(roomId),
+                    JSON.stringify({ transition, transitionMs: draft.transitionMs ?? 450 }),
+                  );
+                } catch {
+                  /* optional local copy */
+                }
+                setNotice(`ตั้งค่าเอฟเฟกต์เปลี่ยนสไลด์เป็น ${TRANSITIONS.find((t) => t.id === transition)?.name ?? transition} แล้ว`);
+              }}
+              onDurationChange={(transitionMs) => {
+                setDraft((current) => ({ ...current, transitionMs }));
+                commit((current) => ({ ...current, transitionMs }));
+                try {
+                  localStorage.setItem(
+                    transitionKey(roomId),
+                    JSON.stringify({ transition: draft.transition ?? "fade", transitionMs }),
+                  );
+                } catch {
+                  /* optional local copy */
+                }
+              }}
+            />
           </TabsContent>
         </Tabs>
         <footer className="control-show-dock">

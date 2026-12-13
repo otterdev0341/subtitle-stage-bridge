@@ -5,7 +5,8 @@ export type CaptionStyle = {
   background: number;
   bilingual: boolean;
   readingSeconds: number;
-  animation?: "none" | "fade" | "fill-fade";
+  position?: "bottom" | "top";
+  animation?: "none" | "fade" | "fill-fade" | "typewriter";
 };
 export type CaptionTrack = {
   sequence: number;
@@ -38,7 +39,8 @@ export const defaultCaption = (): CaptionTrack => ({
     background: 85,
     bilingual: false,
     readingSeconds: 12,
-    animation: "fill-fade",
+    position: "bottom",
+    animation: "typewriter",
   },
 });
 /**
@@ -47,8 +49,15 @@ export const defaultCaption = (): CaptionTrack => ({
  */
 export function continuesCaption(current: CaptionTrack, next: string, now = Date.now()): boolean {
   const shown = current.text.trim();
-  if (!shown || !next.trim() || !captionIsVisible(current, now)) return false;
-  return next.includes(shown.slice(-24));
+  const incoming = next.trim();
+  if (!shown || !incoming || !captionIsVisible(current, now)) return false;
+  if (incoming.startsWith(shown)) return true;
+  const tailLen = Math.min(shown.length, 24);
+  if (tailLen >= 6 && incoming.includes(shown.slice(-tailLen))) return true;
+  for (let len = Math.min(shown.length, 18); len >= 6; len -= 3) {
+    if (incoming.includes(shown.slice(-len))) return true;
+  }
+  return false;
 }
 export function publishCaption(
   current: CaptionTrack,

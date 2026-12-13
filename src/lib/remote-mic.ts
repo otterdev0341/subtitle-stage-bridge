@@ -13,16 +13,48 @@ import { canShareInRoom, getRoomAccess } from "./room-access";
  * audio connection, and the mic answers with its track.
  */
 
+export type RemoteMicKind = "tauri" | "presenter" | "mobile" | "web";
+
 type MicMessage = {
   action: "listen" | "mic" | "offer" | "answer" | "candidate" | "bye";
   from: string;
   to?: string;
   name?: string;
+  kind?: RemoteMicKind;
   sdp?: RTCSessionDescriptionInit;
   candidate?: RTCIceCandidateInit;
 };
 
-export type RemoteMic = { id: string; name: string; stream: MediaStream | null; seenAt: number };
+export type RemoteMic = {
+  id: string;
+  name: string;
+  kind: RemoteMicKind;
+  stream: MediaStream | null;
+  seenAt: number;
+};
+
+export function inferMicKind(name: string, explicit?: RemoteMicKind): RemoteMicKind {
+  if (explicit) return explicit;
+  if (/tauri|audio bridge|companion/i.test(name)) return "tauri";
+  if (/presenter|deck|สไลด์|จอ/i.test(name)) return "presenter";
+  if (/iphone|ipad|android|มือถือ/i.test(name)) return "mobile";
+  return "web";
+}
+
+export function micKindLabel(kind: RemoteMicKind | "local"): string {
+  switch (kind) {
+    case "local":
+      return "ไมค์เครื่องนี้";
+    case "tauri":
+      return "ผ่าน Tauri App";
+    case "presenter":
+      return "Share Presenter";
+    case "mobile":
+      return "ไมค์มือถือ";
+    default:
+      return "ไมค์ระยะไกล";
+  }
+}
 
 const ICE = [{ urls: "stun:stun.l.google.com:19302" }];
 const ANNOUNCE_MS = 4000;
@@ -44,10 +76,18 @@ export function defaultMicName(userAgent: string): string {
 }
 
 /** Merges an announcement into the list, keeping the stream of a mic that is already connected. */
-export function upsertMic(list: readonly RemoteMic[], id: string, name: string, now: number) {
+export function upsertMic(
+  list: readonly RemoteMic[],
+  id: string,
+  name: string,
+  now: number,
+  kind?: RemoteMicKind,
+) {
+  const resolvedKind = inferMicKind(name, kind);
   const found = list.find((m) => m.id === id);
-  if (found) return list.map((m) => (m.id === id ? { ...m, name, seenAt: now } : m));
-  return [...list, { id, name, stream: null, seenAt: now }];
+  if (found)
+    return list.map((m) => (m.id === id ? { ...m, name, kind: resolvedKind, seenAt: now } : m));
+  return [...list, { id, name, kind: resolvedKind, stream: null, seenAt: now }];
 }
 
 export function dropStaleMics(list: readonly RemoteMic[], now: number) {
@@ -143,7 +183,7 @@ export function useMicListener(roomId: string | undefined, enabled = true) {
           if (!m?.from || m.from === selfId) return;
           if (m.action === "mic") {
             setMics((list) =>
-              upsertMic(list, m.from, (m.name ?? "").slice(0, 40) || "ไมค์", Date.now()),
+              upsertMic(list, m.from, (m.name ?? "").slice(0, 40) || "ไมค์", Date.now(), m.kind),
             );
             if (!peers.has(m.from)) void connect(m.from).catch(() => close(m.from));
             return;

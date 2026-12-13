@@ -33,6 +33,17 @@ export function LayerGeometryControls({
   const displayed = mode === "content" ? content : mask;
   const crop = layer.sourceCrop ?? FULL_CROP;
   const sourceWidth = ((layer.sourceSize?.w ?? layout.aspect.w) * crop.w) / 100;
+  const currentScale = Math.round((content.width / sourceWidth) * 100);
+  const applyScale = (scale: number) => {
+    const clamped = Math.max(20, Math.min(400, scale));
+    onChange({
+      ...stable,
+      content: scaleContent(content, (sourceWidth * clamped) / 100 / content.width),
+    });
+  };
+  const applyFramePreset = (x: number, y: number, width: number, height: number) => {
+    onChange(placeContent({ ...stable, x, y, width, height }, layout.aspect, "fit"));
+  };
   return (
     <fieldset disabled={!!layer.locked} className="relay-geometry-controls">
       <legend>
@@ -43,6 +54,46 @@ export function LayerGeometryControls({
             : "ย้ายทั้งเลเยอร์"}{" "}
         · พิกเซลบนเวที
       </legend>
+      <div className="relay-quick-zoom">
+        <div className="relay-quick-zoom-head">
+          <span>ซูมภาพด้านใน</span>
+          <strong>{currentScale}%</strong>
+        </div>
+        <div className="relay-quick-zoom-row">
+          <button type="button" onClick={() => applyScale(currentScale - 15)} aria-label="ซูมออก">
+            −
+          </button>
+          <input
+            type="range"
+            min={50}
+            max={350}
+            step={5}
+            aria-label="ซูมภาพ (%)"
+            value={Math.max(50, Math.min(350, currentScale))}
+            onChange={(e) => applyScale(Number(e.target.value))}
+          />
+          <button type="button" onClick={() => applyScale(currentScale + 15)} aria-label="ซูมเข้า">
+            +
+          </button>
+          <button type="button" onClick={() => onChange(placeContent(stable, layout.aspect, "fit"))}>
+            100%
+          </button>
+        </div>
+      </div>
+      <div className="relay-editor-tools" role="group" aria-label="จัดวางเฟรมด่วน">
+        <button type="button" onClick={() => applyFramePreset(0, 0, 100, 100)}>
+          เต็มเวที
+        </button>
+        <button type="button" onClick={() => applyFramePreset(0, 0, 50, 100)}>
+          ครึ่งซ้าย
+        </button>
+        <button type="button" onClick={() => applyFramePreset(50, 0, 50, 100)}>
+          ครึ่งขวา
+        </button>
+        <button type="button" onClick={() => applyFramePreset(66, 62, 31, 31)}>
+          มุมจอ PiP
+        </button>
+      </div>
       <p>
         {mode === "mask"
           ? "เปลี่ยนช่องเปิดเท่านั้น ภาพข้างในคงขนาดและตำแหน่งเดิม"

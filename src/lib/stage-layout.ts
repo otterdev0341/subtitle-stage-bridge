@@ -34,9 +34,16 @@ export type StageLayout = {
   activeLayer: LayerName;
   aspect: { w: number; h: number };
   fontScale: number;
-  hold: { id: HoldSlideId; target: HoldTarget } | null;
+  hold: {
+    id: HoldSlideId;
+    target: HoldTarget;
+    customImage?: string | undefined;
+    customTitle?: string | undefined;
+    kvId?: string | undefined;
+  } | null;
   holdTexts: HoldTexts;
   transition: TransitionKind;
+  transitionMs?: number | undefined;
   /** Break-slide images by slide id, plus each deck's own standby image keyed by deck id. */
   holdImages?: Partial<Record<HoldSlideId | LayerName, string>>;
   /** Decks currently showing their standby image on LIVE instead of the incoming feed. */
@@ -49,12 +56,97 @@ export type StageLayout = {
 };
 export type Arrangement = "overlay" | "stack" | "side";
 export type Region = { x: number; y: number; width: number; height: number };
-export type TransitionKind = "fade" | "slide" | "zoom" | "cut";
-export const TRANSITIONS: Array<{ id: TransitionKind; label: string }> = [
-  { id: "fade", label: "จางเข้า" },
-  { id: "slide", label: "เลื่อนขึ้น" },
-  { id: "zoom", label: "ซูม" },
-  { id: "cut", label: "ตัดทันที" },
+export type TransitionKind =
+  | "cut"
+  | "fade"
+  | "dip"
+  | "slide"
+  | "slide-left"
+  | "slide-right"
+  | "zoom"
+  | "zoom-out"
+  | "wipe-right"
+  | "blur-fade";
+
+export type TransitionPreset = {
+  id: TransitionKind;
+  name: string;
+  label: string;
+  description: string;
+  useCase: string;
+};
+
+export const TRANSITIONS: TransitionPreset[] = [
+  {
+    id: "cut",
+    name: "Cut",
+    label: "ตัดฉับทันที",
+    description: "สลับสไลด์ทันทีโดยไม่มีแอนิเมชันคั่น จังหวะไวและชัดเจน",
+    useCase: "เหมาะกับงานสัมมนาที่เปลี่ยนสไลด์ถี่หรือไลฟ์เดโม",
+  },
+  {
+    id: "fade",
+    name: "Crossfade",
+    label: "จางสลับนุ่มนวล",
+    description: "สไลด์ใหม่ค่อยๆ จางซ้อนขึ้นมาอย่างละมุน สบายตาที่สุด",
+    useCase: "เหมาะกับงานพรีเซนต์ทั่วไปและทุกประเภทเวที",
+  },
+  {
+    id: "dip",
+    name: "Dip to Black",
+    label: "จางผ่านจอดำ",
+    description: "ลดแสงลงจอดำสั้นๆ แล้วค่อยเปิดสไลด์ถัดไป สร้างจังหวะพักสายตา",
+    useCase: "เหมาะกับการเปลี่ยนช่วงงานหรือขึ้น Keynote ใหม่",
+  },
+  {
+    id: "slide",
+    name: "Slide Up",
+    label: "เลื่อนขึ้นจากล่าง",
+    description: "สไลด์ใหม่เลื่อนขึ้นจากขอบล่างเข้าสู่กลางเวทีอย่างนุ่มนวล",
+    useCase: "เหมาะกับการเปิดตัวภาพ KV วิทยากรหรือหัวข้อใหม่",
+  },
+  {
+    id: "slide-left",
+    name: "Slide Left",
+    label: "เลื่อนเข้าจากขวา",
+    description: "เลื่อนสไลด์ใหม่เข้ามาทางซ้าย เหมือนการเปิดหน้าหนังสือไปข้างหน้า",
+    useCase: "เหมาะกับสไลด์เล่าเรื่องตามลำดับขั้นตอน",
+  },
+  {
+    id: "slide-right",
+    name: "Slide Right",
+    label: "เลื่อนเข้าจากซ้าย",
+    description: "เลื่อนสไลด์ใหม่เข้ามาทางขวา ให้ความรู้สึกย้อนดูหรือสลับฝั่ง",
+    useCase: "เหมาะกับการเปรียบเทียบข้อมูลหรือสลับมุมมอง",
+  },
+  {
+    id: "zoom",
+    name: "Zoom In",
+    label: "ซูมขยายเข้า",
+    description: "ภาพค่อยๆ ขยายจากเล็กเข้าเต็มเฟรมอย่างมีมิติ ดึงสายตาผู้ชม",
+    useCase: "เหมาะกับการเน้นสไลด์สำคัญ ตัวเลข หรือกราฟไฮไลต์",
+  },
+  {
+    id: "zoom-out",
+    name: "Zoom Out",
+    label: "ซูมย่อเข้ากรอบ",
+    description: "ภาพขยายเล็กน้อยแล้วย่อลงพอดีเวที ให้ความรู้สึกเปิดมุมมองกว้าง",
+    useCase: "เหมาะกับการจบช่วงหรือเปิดภาพรวมทั้งระบบ",
+  },
+  {
+    id: "wipe-right",
+    name: "Wipe Reveal",
+    label: "ปาดเปิดซ้ายไปขวา",
+    description: "ปาดม่านเปิดภาพใหม่จากซ้ายไปขวาคมชัด สไตล์งานถ่ายทอดสด",
+    useCase: "เหมาะกับงานเปิดตัวสินค้า ตารางสรุป หรือสไลด์คั่น",
+  },
+  {
+    id: "blur-fade",
+    name: "Liquid Blur",
+    label: "เบลอกระจกละลาย",
+    description: "เบลอละลายแล้วปรับโฟกัสคมชัดขึ้นเข้ากับสไตล์ Liquid Glass",
+    useCase: "เหมาะกับงานพรีเมียม แสดงภาพ KV หรือรูป Speaker",
+  },
 ];
 export type StageTemplate = {
   id: string;

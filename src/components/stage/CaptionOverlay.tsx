@@ -1,6 +1,6 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { captionIsVisible, defaultCaption, type CaptionTrack } from "@/lib/captions";
-import { useRevealedText } from "@/lib/caption-reveal";
+import { useTypewriterReveal } from "@/lib/caption-reveal";
 
 export function CaptionOverlay({ track }: { track: CaptionTrack | undefined }) {
   const [now, setNow] = useState(Date.now);
@@ -15,7 +15,7 @@ export function CaptionOverlay({ track }: { track: CaptionTrack | undefined }) {
   }, [track]);
   const visible = !!track && captionIsVisible(track, now);
   const [retained, setRetained] = useState(visible ? track : undefined);
-  const animation = track?.style.animation ?? "fill-fade";
+  const animation = track?.style.animation ?? "typewriter";
   useEffect(() => {
     if (visible) {
       setRetained(track);
@@ -29,27 +29,40 @@ export function CaptionOverlay({ track }: { track: CaptionTrack | undefined }) {
     return () => window.clearTimeout(timer);
   }, [track, visible, animation]);
   const shown = visible ? track : animation === "none" ? undefined : retained;
-  const text = useRevealedText(shown?.text ?? "", shown?.segmentId ?? "", shown?.targetLanguage);
+  const isTypewriter = animation === "typewriter";
+  const revealed = useTypewriterReveal(
+    shown?.text ?? "",
+    shown?.segmentId ?? "",
+    shown?.targetLanguage,
+    isTypewriter,
+  );
+  const revealedSource = useTypewriterReveal(
+    shown?.source ?? "",
+    shown?.segmentId ?? "",
+    shown?.sourceLanguage,
+    isTypewriter,
+  );
   if (!shown || !shown.text) return null;
   const appearance = { ...defaultCaption().style, ...shown.style };
+  const isTop = appearance.position === "top";
   const style = {
-    bottom: `${appearance.bottom}%`,
+    ...(isTop ? { top: `${appearance.bottom}%`, bottom: "auto" } : { bottom: `${appearance.bottom}%` }),
     fontSize: `${appearance.fontSize / 19.2}cqw`,
-    background: `rgb(0 0 0 / ${appearance.background}%)`,
+    background: `rgb(14 28 23 / ${Math.max(appearance.background - 6, 45)}%)`,
     "--caption-lines": appearance.maxLines,
   } as CSSProperties;
   return (
     <div
       key={shown.segmentId}
-      className={`control-caption caption-${animation}${visible ? "" : " caption-exiting"}`}
+      className={`control-caption caption-${animation}${visible ? "" : " caption-exiting"}${revealed.typing && isTypewriter ? " is-typing" : ""}`}
       style={style}
     >
       {appearance.bilingual && shown.source && (
         <p lang={shown.sourceLanguage} className="control-caption-original">
-          {shown.source}
+          {revealedSource.text || shown.source}
         </p>
       )}
-      <p lang={shown.targetLanguage}>{text}</p>
+      <p lang={shown.targetLanguage}>{revealed.text}</p>
     </div>
   );
 }

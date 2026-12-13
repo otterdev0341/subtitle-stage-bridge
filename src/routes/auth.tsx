@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { RadioTower } from "lucide-react";
+import { RadioTower, ShieldCheck, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -55,7 +55,10 @@ function AuthPage() {
         const { error } = await supabase.auth.signUp({
           email,
           password,
-          options: { emailRedirectTo: window.location.origin + "/auth", data: { display_name: name.trim() } },
+          options: {
+            emailRedirectTo: window.location.origin + "/auth",
+            data: { display_name: name.trim() },
+          },
         });
         if (error) throw error;
         setSent("ส่งอีเมลยืนยันแล้ว กรุณากดลิงก์ในอีเมลเพื่อเริ่มใช้งาน");
@@ -75,7 +78,9 @@ function AuthPage() {
 
   const google = async () => {
     setBusy(true);
-    const result = await lovable.auth.signInWithOAuth("google", { redirect_uri: window.location.origin + "/auth" });
+    const result = await lovable.auth.signInWithOAuth("google", {
+      redirect_uri: window.location.origin + "/auth",
+    });
     if (result.error) {
       toast.error("เข้าสู่ระบบด้วย Google ไม่สำเร็จ");
       setBusy(false);
@@ -87,7 +92,7 @@ function AuthPage() {
     mode === "signin"
       ? "จัดการห้องถ่ายทอด ลิงก์แชร์จอ และการแปลสดของคุณ"
       : mode === "signup"
-        ? "สร้างบัญชีเพื่อเริ่มจัดเวทีถ่ายทอดสดของคุณ"
+        ? "สร้างบัญชีเพื่อเริ่มจัดเวทีถ่ายทอดสดพร้อมซับแปลอัตโนมัติ"
         : "กรอกอีเมลเพื่อรับลิงก์ตั้งรหัสผ่านใหม่";
   return (
     <main className="relay-auth">
@@ -102,17 +107,30 @@ function AuthPage() {
         </Link>
         <div className="relay-auth-aside-body">
           <p className="relay-hero-kicker">
-            <span className="relay-hero-kicker-dot" /> LIVE COMPOSITION
+            <span className="relay-hero-kicker-dot" /> LIVE STAGE &amp; TRANSLATION
           </p>
           <h2>
-            ห้าจอ.
+            แชร์หลายจอ.
             <br />
-            <em>เวทีเดียว.</em>
+            <em>ซับสดเวทีเดียว.</em>
           </h2>
-          <p>รวมภาพจากหลายเครื่อง จัดวางบนเวที ขึ้นซับแปลสด แล้วส่งขึ้นจอจริงได้ทันที</p>
+          <p>
+            ให้เพื่อนครอปส่งเฉพาะตารางหรือสไลด์ ซูมจัดวางเฟรมบนเวทีแบบ OBS-lite
+            พร้อมซับแปลสดแบบ Typewriter ที่ไหลลื่นทันที
+          </p>
+          <div className="relay-auth-preview-pill">
+            <Sparkles size={16} className="shrink-0 text-rose-200" />
+            <span>
+              Welcome everyone to today&apos;s live presentation
+              <span className="relay-mock-caret" />
+            </span>
+          </div>
         </div>
-        <span className="relay-auth-aside-foot">ภาพส่งตรงระหว่างอุปกรณ์</span>
+        <span className="relay-auth-aside-foot flex items-center gap-2">
+          <ShieldCheck size={14} className="text-emerald-300" /> ภาพส่งตรงระหว่างอุปกรณ์ · P2P WebRTC
+        </span>
       </aside>
+
       <div className="relay-auth-card">
         <Link to="/" className="relay-brand relay-auth-card-brand">
           <span className="relay-brand-mark">
@@ -122,10 +140,41 @@ function AuthPage() {
             live<span className="relay-brand-light">{" relay"}</span>
           </span>
         </Link>
+
+        {mode !== "forgot" && (
+          <div className="relay-auth-tabs" role="tablist" aria-label="เลือกการเข้าใช้งาน">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === "signin"}
+              className={mode === "signin" ? "is-active" : ""}
+              onClick={() => {
+                setMode("signin");
+                setSent("");
+              }}
+            >
+              เข้าสู่ระบบ
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === "signup"}
+              className={mode === "signup" ? "is-active" : ""}
+              onClick={() => {
+                setMode("signup");
+                setSent("");
+              }}
+            >
+              สร้างบัญชี
+            </button>
+          </div>
+        )}
+
         <div className="relay-auth-heading">
           <h1>{title}</h1>
           <p>{subtitle}</p>
         </div>
+
         {sent ? (
           <p className="relay-auth-note">{sent}</p>
         ) : (
@@ -140,12 +189,27 @@ function AuthPage() {
               {mode === "signup" && (
                 <div>
                   <Label htmlFor="name">ชื่อที่แสดง</Label>
-                  <Input id="name" value={name} onChange={(e) => setName(e.target.value)} required maxLength={60} />
+                  <Input
+                    id="name"
+                    placeholder="เช่น นฤพล"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    required
+                    maxLength={60}
+                  />
                 </div>
               )}
               <div>
                 <Label htmlFor="email">อีเมล</Label>
-                <Input id="email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+                <Input
+                  id="email"
+                  type="email"
+                  autoComplete="email"
+                  placeholder="you@example.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                />
               </div>
               {mode !== "forgot" && (
                 <div>
@@ -154,6 +218,7 @@ function AuthPage() {
                     id="password"
                     type="password"
                     minLength={6}
+                    placeholder="อย่างน้อย 6 ตัวอักษร"
                     autoComplete={mode === "signup" ? "new-password" : "current-password"}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
@@ -162,15 +227,43 @@ function AuthPage() {
                 </div>
               )}
               <Button type="submit" disabled={busy} className="w-full">
-                {mode === "signin" ? "เข้าสู่ระบบ" : mode === "signup" ? "สร้างบัญชี" : "ส่งลิงก์ตั้งรหัสใหม่"}
+                {mode === "signin"
+                  ? "เข้าสู่ระบบ"
+                  : mode === "signup"
+                    ? "สร้างบัญชี"
+                    : "ส่งลิงก์ตั้งรหัสใหม่"}
               </Button>
             </form>
           </>
         )}
         <div className="relay-auth-links">
-          {mode !== "signin" && <button type="button" onClick={() => { setMode("signin"); setSent(""); }}>มีบัญชีแล้ว? เข้าสู่ระบบ</button>}
-          {mode !== "signup" && <button type="button" onClick={() => { setMode("signup"); setSent(""); }}>ยังไม่มีบัญชี? สร้างบัญชี</button>}
-          {mode === "signin" && <button type="button" onClick={() => setMode("forgot")}>ลืมรหัสผ่าน</button>}
+          {mode !== "signin" && (
+            <button
+              type="button"
+              onClick={() => {
+                setMode("signin");
+                setSent("");
+              }}
+            >
+              มีบัญชีแล้ว? เข้าสู่ระบบ
+            </button>
+          )}
+          {mode !== "signup" && (
+            <button
+              type="button"
+              onClick={() => {
+                setMode("signup");
+                setSent("");
+              }}
+            >
+              ยังไม่มีบัญชี? สร้างบัญชี
+            </button>
+          )}
+          {mode === "signin" && (
+            <button type="button" onClick={() => setMode("forgot")}>
+              ลืมรหัสผ่าน
+            </button>
+          )}
         </div>
       </div>
     </main>

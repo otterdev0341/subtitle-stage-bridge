@@ -52,37 +52,72 @@ export function revealDelay(waiting: number): number {
  * animation covers it); words added to the same segment are revealed one at a time.
  */
 export function useRevealedText(text: string, segment: string, lang?: string): string {
-  const [shown, setShown] = useState(text);
-  const shownRef = useRef(text);
+  return useTypewriterReveal(text, segment, lang, false).text;
+}
+
+/**
+ * Smooth typewriter reveal that paces words steadily (catching up when behind) and optionally
+ * types from the first word of a brand-new segment as well as appended words.
+ */
+export function useTypewriterReveal(
+  text: string,
+  segment: string,
+  lang?: string,
+  revealNewSegment = false,
+): { text: string; typing: boolean } {
+  const [shown, setShown] = useState(() => (revealNewSegment ? "" : text));
+  const [typing, setTyping] = useState(false);
+  const shownRef = useRef(revealNewSegment ? "" : text);
   const segmentRef = useRef(segment);
   useEffect(() => {
-    if (segmentRef.current !== segment) {
+    const isNewSegment = segmentRef.current !== segment;
+    if (isNewSegment) {
       segmentRef.current = segment;
-      shownRef.current = text;
-      setShown(text);
-      return;
+      if (!revealNewSegment) {
+        shownRef.current = text;
+        setShown(text);
+        setTyping(false);
+        return;
+      }
+      shownRef.current = "";
     }
-    let from = resumePoint(shownRef.current, text);
+    let from = isNewSegment ? 0 : resumePoint(shownRef.current, text);
     const stops = wordStops(text, from, lang);
     if (!stops.length) {
       shownRef.current = text.slice(0, from);
       setShown(shownRef.current);
+      setTyping(false);
       return;
     }
-    // Keep the already-shown part (re-aligned to the new text) while the rest is revealed.
+    // Show first word immediately on a new segment so the box never appears empty.
+    if (isNewSegment && stops.length > 0) {
+      from = stops.shift()!;
+    }
     shownRef.current = text.slice(0, from);
     setShown(shownRef.current);
+    if (!stops.length) {
+      setTyping(false);
+      return;
+    }
+    setTyping(true);
     let timer = 0;
     const step = () => {
       const next = stops.shift();
-      if (next === undefined) return;
+      if (next === undefined) {
+        setTyping(false);
+        return;
+      }
       from = next;
       shownRef.current = text.slice(0, from);
       setShown(shownRef.current);
-      if (stops.length) timer = window.setTimeout(step, revealDelay(stops.length));
+      if (stops.length) {
+        timer = window.setTimeout(step, revealDelay(stops.length));
+      } else {
+        setTyping(false);
+      }
     };
     timer = window.setTimeout(step, revealDelay(stops.length));
     return () => window.clearTimeout(timer);
-  }, [text, segment, lang]);
-  return shown;
+  }, [text, segment, lang, revealNewSegment]);
+  return { text: shown, typing };
 }

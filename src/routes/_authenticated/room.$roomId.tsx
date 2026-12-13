@@ -25,6 +25,7 @@ import {
 import { CroppedVideo } from "@/components/stage/CroppedVideo";
 import { ControlRoom } from "@/components/stage/ControlRoom";
 import { OutputRoom } from "@/components/stage/OutputRoom";
+import { CaptionOutputRoom } from "@/components/stage/CaptionOutputRoom";
 import { PresentMode } from "@/components/present/PresentMode";
 import { RemoteStation } from "@/components/station/RemoteStation";
 import { MicStation } from "@/components/station/MicStation";
@@ -81,7 +82,12 @@ function BroadcastRoom() {
   const owner = access.data?.is_owner === true;
   const open = !access.isError && canShareInRoom(access.data);
   // Owner-only pages: the advanced Control Room and the single-computer present mode.
-  const director = !isSourceId(view) && view !== "stage" && view !== "presenter" && view !== "mic";
+  const director =
+    !isSourceId(view) &&
+    view !== "stage" &&
+    view !== "presenter" &&
+    view !== "mic" &&
+    view !== "captions";
 
   if (access.isPending)
     return (
@@ -144,6 +150,8 @@ function BroadcastRoom() {
       />
       {view === "mic" ? (
         <MicStation key={roomId} roomId={roomId} />
+      ) : view === "captions" ? (
+        <CaptionOutputRoom key={roomId} roomId={roomId} />
       ) : view === "present" ? (
         <PresentMode key={roomId} roomId={roomId} />
       ) : isSourceId(view) ? (

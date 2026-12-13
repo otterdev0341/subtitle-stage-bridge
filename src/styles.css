@@ -75,44 +75,53 @@
 }
 
 :root {
-  --radius: 0.45rem;
-  --background: oklch(0.98 0.008 124);
-  --foreground: oklch(0.22 0.035 157);
-  --card: oklch(0.99 0.004 128);
-  --card-foreground: oklch(0.22 0.035 157);
-  --popover: oklch(0.99 0.004 128);
-  --popover-foreground: oklch(0.22 0.035 157);
-  --primary: oklch(0.43 0.11 155);
-  --primary-foreground: oklch(0.98 0.008 124);
-  --secondary: oklch(0.95 0.018 134);
-  --secondary-foreground: oklch(0.27 0.04 158);
-  --muted: oklch(0.95 0.014 135);
-  --muted-foreground: oklch(0.52 0.033 154);
-  --accent: oklch(0.92 0.052 118);
-  --accent-foreground: oklch(0.26 0.045 151);
-  --destructive: oklch(0.59 0.18 27);
-  --destructive-foreground: oklch(0.98 0.008 124);
-  --border: oklch(0.89 0.019 140);
-  --input: oklch(0.89 0.019 140);
-  --ring: oklch(0.58 0.10 151);
+  --radius: 0.9rem;
+  --background: oklch(0.985 0.008 12);
+  --foreground: oklch(0.21 0.036 156);
+  --card: oklch(0.995 0.004 18 / 78%);
+  --card-foreground: oklch(0.21 0.036 156);
+  --popover: oklch(0.995 0.005 18 / 92%);
+  --popover-foreground: oklch(0.21 0.036 156);
+  --primary: oklch(0.44 0.115 154);
+  --primary-foreground: oklch(0.985 0.006 130);
+  --secondary: oklch(0.955 0.022 146);
+  --secondary-foreground: oklch(0.26 0.042 156);
+  --muted: oklch(0.96 0.014 14);
+  --muted-foreground: oklch(0.48 0.032 154);
+  --accent: oklch(0.93 0.042 8);
+  --accent-foreground: oklch(0.32 0.07 8);
+  --destructive: oklch(0.59 0.18 22);
+  --destructive-foreground: oklch(0.985 0.006 124);
+  --border: oklch(0.89 0.02 146 / 65%);
+  --input: oklch(0.88 0.022 146 / 75%);
+  --ring: oklch(0.56 0.11 152);
+  --petal-rose: oklch(0.86 0.07 8);
+  --petal-rose-strong: oklch(0.66 0.145 6);
+  --petal-rose-soft: oklch(0.96 0.024 10);
+  --pandan-leaf: oklch(0.76 0.13 146);
+  --pandan-deep: oklch(0.20 0.045 156);
+  --pandan-soft: oklch(0.95 0.028 148);
+  --glass-bg: linear-gradient(145deg, rgb(255 255 255 / 78%), rgb(255 246 249 / 60%));
+  --glass-border: rgb(255 255 255 / 76%);
+  --glass-shadow: inset 0 1px 0 rgb(255 255 255 / 92%), inset 0 -1px 0 rgb(217 108 135 / 12%), 0 22px 48px -24px rgb(17 39 30 / 20%);
   --chart-1: oklch(0.646 0.222 41.116);
   --chart-2: oklch(0.6 0.118 184.704);
   --chart-3: oklch(0.398 0.07 227.392);
   --chart-4: oklch(0.828 0.189 84.429);
   --chart-5: oklch(0.769 0.188 70.08);
-  --sidebar: oklch(0.96 0.013 133);
-  --sidebar-foreground: oklch(0.22 0.035 157);
-  --sidebar-primary: oklch(0.43 0.11 155);
-  --sidebar-primary-foreground: oklch(0.98 0.008 124);
-  --sidebar-accent: oklch(0.92 0.052 118);
-  --sidebar-accent-foreground: oklch(0.26 0.045 151);
-  --sidebar-border: oklch(0.89 0.019 140);
-  --sidebar-ring: oklch(0.58 0.10 151);
-  --relay-canvas: oklch(0.22 0.038 158);
+  --sidebar: oklch(0.965 0.015 144);
+  --sidebar-foreground: oklch(0.21 0.036 156);
+  --sidebar-primary: oklch(0.44 0.115 154);
+  --sidebar-primary-foreground: oklch(0.985 0.006 130);
+  --sidebar-accent: oklch(0.93 0.042 8);
+  --sidebar-accent-foreground: oklch(0.32 0.07 8);
+  --sidebar-border: oklch(0.89 0.02 146 / 65%);
+  --sidebar-ring: oklch(0.56 0.11 152);
+  --relay-canvas: oklch(0.20 0.045 156);
   --relay-canvas-text: oklch(0.98 0.01 130);
-  --relay-accent: oklch(0.89 0.17 112);
-  --relay-signal: oklch(0.72 0.17 42);
-  --relay-hairline: oklch(0.82 0.025 144);
+  --relay-accent: oklch(0.78 0.135 146);
+  --relay-signal: oklch(0.76 0.12 8);
+  --relay-hairline: oklch(0.84 0.024 144);
 }
 
 .dark {
@@ -1058,7 +1067,7 @@
 .relay-auth-links { display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; }
 .relay-auth-links button { color: var(--primary); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 .relay-google-button { width: 100%; gap: 10px; font-weight: 500; border-radius: 9px; }
-@media (max-width: 860px) {
+@media (max-width: 720px) {
   .relay-auth { grid-template-columns: 1fr; }
   .relay-auth-aside { display: none; }
 }
@@ -1166,4 +1175,535 @@
   .relay-rooms-create { flex-wrap: wrap; }
   .relay-rooms-create input { flex: 1; min-width: 160px; }
   .room-session-bar { padding-inline: 16px; }
+}
+
+/* ============================================================================
+   Curved Liquid Glass · Petal Rose & Pandan Green Design System
+   ============================================================================ */
+.relay-home {
+  position: relative;
+  min-height: 100vh;
+  background:
+    radial-gradient(62rem 36rem at 8% 4%, oklch(0.93 0.05 148 / 65%), transparent 60%),
+    radial-gradient(54rem 34rem at 92% 18%, oklch(0.92 0.055 8 / 68%), transparent 58%),
+    radial-gradient(48rem 32rem at 52% 96%, oklch(0.94 0.04 148 / 55%), transparent 65%),
+    #faf9f7;
+  color: var(--foreground);
+}
+
+.relay-hero {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(44rem 32rem at 12% 12%, oklch(0.45 0.13 150 / 48%), transparent 62%),
+    radial-gradient(38rem 28rem at 88% 18%, oklch(0.72 0.14 8 / 36%), transparent 60%),
+    radial-gradient(32rem 26rem at 58% 92%, oklch(0.55 0.12 152 / 28%), transparent 65%),
+    linear-gradient(155deg, #0d2119 0%, #143025 48%, #1d2625 100%);
+  color: var(--relay-canvas-text);
+  border-radius: 0 0 42px 42px;
+  box-shadow: 0 32px 72px -34px rgb(13 33 25 / 55%);
+}
+
+.relay-hero-nav {
+  margin-top: 18px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgb(255 255 255 / 12%), rgb(246 203 212 / 7%));
+  border: 1px solid rgb(255 255 255 / 18%);
+  backdrop-filter: blur(22px) saturate(165%);
+  -webkit-backdrop-filter: blur(22px) saturate(165%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 24%), 0 16px 36px -22px rgb(0 0 0 / 45%);
+}
+
+.relay-brand-mark {
+  border-radius: 14px;
+  background: linear-gradient(135deg, var(--pandan-leaf), var(--petal-rose));
+  color: #0e241b;
+  box-shadow: 0 6px 18px -6px rgb(109 209 150 / 55%);
+}
+
+.relay-hero-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 10%);
+  border: 1px solid rgb(246 203 212 / 28%);
+  backdrop-filter: blur(14px);
+  color: #f6cbd4;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+
+.relay-hero-kicker-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #6dd196, #f6cbd4);
+  box-shadow: 0 0 10px #6dd196;
+}
+
+.relay-hero .relay-display-title {
+  margin-top: 18px;
+  color: #f9fbf9;
+  font-size: clamp(2.8rem, 6vw, 4.9rem);
+  font-weight: 750;
+  line-height: 1.04;
+  letter-spacing: -0.03em;
+}
+
+.relay-hero .relay-display-title em {
+  font-style: normal;
+  background: linear-gradient(115deg, #86e3ab 0%, #f7ced6 62%, #f4a9ba 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.relay-hero-sub {
+  margin-top: 20px;
+  max-width: 470px;
+  color: rgb(232 242 236 / 84%);
+  font-size: 16px;
+  line-height: 1.85;
+}
+
+.relay-primary-button,
+.relay-glass-cta {
+  border-radius: 999px !important;
+  transition: transform 180ms ease, box-shadow 180ms ease, background 180ms ease !important;
+}
+
+.relay-primary-button-lg {
+  height: 48px;
+  padding-inline: 24px;
+  background: linear-gradient(135deg, #278b5e 0%, #1d704b 58%, #2e8462 100%);
+  color: #ffffff;
+  border: 1px solid rgb(163 238 194 / 45%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 35%), 0 14px 32px -12px rgb(39 139 94 / 65%);
+}
+
+.relay-primary-button-lg:hover {
+  transform: translateY(-2px);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 45%), 0 20px 38px -12px rgb(246 203 212 / 42%);
+}
+
+.relay-glass-cta {
+  height: 48px;
+  padding-inline: 22px;
+  background: rgb(255 255 255 / 10%);
+  color: #fdf2f4;
+  border: 1px solid rgb(246 203 212 / 34%);
+  backdrop-filter: blur(16px);
+}
+
+.relay-glass-cta:hover {
+  background: rgb(246 203 212 / 18%);
+  color: #ffffff;
+  transform: translateY(-2px);
+}
+
+.relay-hero-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 22px;
+}
+
+.relay-hero-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 8%);
+  border: 1px solid rgb(255 255 255 / 14%);
+  color: rgb(232 242 236 / 84%);
+  font-size: 12px;
+}
+
+/* Liquid Glass Stage Mockup on Hero */
+.relay-stage-mock {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 28px;
+  background: linear-gradient(145deg, rgb(255 255 255 / 14%), rgb(246 203 212 / 8%));
+  border: 1px solid rgb(255 255 255 / 22%);
+  backdrop-filter: blur(26px) saturate(175%);
+  -webkit-backdrop-filter: blur(26px) saturate(175%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 32%),
+    inset 0 -1px 0 rgb(246 203 212 / 16%),
+    0 34px 70px -28px rgb(5 15 11 / 78%);
+}
+
+.relay-stage-mock-screen {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  min-height: 248px;
+  overflow: hidden;
+  border-radius: 20px;
+  background:
+    radial-gradient(20rem 14rem at 20% 20%, rgb(109 209 150 / 18%), transparent 60%),
+    radial-gradient(18rem 14rem at 85% 30%, rgb(246 203 212 / 20%), transparent 60%),
+    #0e1f18;
+  border: 1px solid rgb(255 255 255 / 10%);
+}
+
+.relay-stage-mock-a {
+  inset: 8% 30% 30% 5%;
+  border-radius: 16px;
+  border: 1.5px solid rgb(134 227 171 / 65%);
+  background: linear-gradient(155deg, rgb(28 64 49 / 88%), rgb(19 42 33 / 92%));
+  color: #e6f7ed;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: space-between;
+  padding: 10px 12px;
+  box-shadow: 0 14px 30px -14px rgb(0 0 0 / 60%);
+}
+
+.relay-stage-mock-table {
+  display: grid;
+  gap: 5px;
+  margin-top: 6px;
+}
+
+.relay-stage-mock-row {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr 0.7fr;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: rgb(255 255 255 / 7%);
+  font-size: 10px;
+  font-weight: 500;
+  color: rgb(232 246 238 / 86%);
+}
+
+.relay-stage-mock-row.is-head {
+  background: rgb(109 209 150 / 18%);
+  color: #9bf0bd;
+  font-weight: 700;
+}
+
+.relay-stage-mock-b {
+  inset: 22% 5% 32% 74%;
+  border-radius: 16px;
+  border: 1.5px solid rgb(246 203 212 / 72%);
+  background: linear-gradient(155deg, rgb(66 36 46 / 84%), rgb(34 24 30 / 90%));
+  color: #fbe2e7;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  box-shadow: 0 14px 28px -12px rgb(0 0 0 / 55%);
+}
+
+.relay-stage-mock-zoom {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  z-index: 3;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgb(16 34 27 / 84%);
+  border: 1px solid rgb(134 227 171 / 42%);
+  color: #9bf0bd;
+  font-size: 10px;
+  font-weight: 700;
+  backdrop-filter: blur(8px);
+}
+
+.relay-stage-mock-caption {
+  position: absolute;
+  left: 6%;
+  right: 6%;
+  bottom: 7%;
+  transform: none;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 14px;
+  border-radius: 16px;
+  background: rgb(13 28 22 / 84%);
+  border: 1px solid rgb(246 203 212 / 32%);
+  backdrop-filter: blur(14px);
+  color: #fdf6f7;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.relay-mock-caret {
+  display: inline-block;
+  width: 2px;
+  height: 13px;
+  border-radius: 2px;
+  background: #f6cbd4;
+  vertical-align: -2px;
+  margin-left: 2px;
+  animation: relay-caret-blink 0.9s steps(2, start) infinite;
+}
+
+@keyframes relay-caret-blink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+
+.relay-stage-mock-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 4px 8px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: rgb(232 242 236 / 75%);
+}
+
+/* Bento Glass Feature Cards & Steps */
+.relay-bento-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.relay-glass-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 26px;
+  border-radius: 26px;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  backdrop-filter: blur(22px) saturate(165%);
+  -webkit-backdrop-filter: blur(22px) saturate(165%);
+  box-shadow: var(--glass-shadow);
+  transition: transform 200ms ease, box-shadow 200ms ease, border-color 200ms ease;
+}
+
+.relay-glass-card:hover {
+  transform: translateY(-4px);
+  border-color: rgb(217 108 135 / 38%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 95%),
+    0 26px 52px -24px rgb(17 39 30 / 24%);
+}
+
+.relay-glass-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, oklch(0.93 0.045 148), oklch(0.94 0.045 8));
+  color: var(--primary);
+  border: 1px solid rgb(255 255 255 / 85%);
+  box-shadow: 0 8px 18px -10px rgb(27 116 77 / 35%);
+}
+
+.relay-glass-card h3 {
+  font-size: 18px;
+  font-weight: 720;
+  color: var(--foreground);
+}
+
+.relay-glass-card p {
+  font-size: 14px;
+  line-height: 1.75;
+  color: var(--muted-foreground);
+}
+
+.relay-steps {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.relay-steps .relay-step-card {
+  border-radius: 24px;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  box-shadow: var(--glass-shadow);
+  padding: 24px;
+}
+
+.relay-steps .relay-step-card .relay-setup-number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 26px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, oklch(0.92 0.05 148), oklch(0.93 0.05 8));
+  color: var(--primary);
+  font-size: 11px;
+  font-weight: 750;
+}
+
+/* Liquid Glass Auth Page */
+.relay-auth {
+  position: relative;
+  background:
+    radial-gradient(50rem 36rem at 12% 16%, oklch(0.92 0.055 148 / 72%), transparent 60%),
+    radial-gradient(46rem 34rem at 92% 82%, oklch(0.91 0.065 8 / 72%), transparent 58%),
+    #faf8f7;
+  padding: 20px;
+  gap: 20px;
+}
+
+.relay-auth-aside {
+  position: relative;
+  overflow: hidden;
+  border-radius: 34px;
+  padding: 40px 44px;
+  background:
+    radial-gradient(30rem 24rem at 15% 15%, oklch(0.48 0.13 150 / 48%), transparent 60%),
+    radial-gradient(28rem 24rem at 88% 85%, oklch(0.72 0.14 8 / 40%), transparent 58%),
+    linear-gradient(155deg, #0e221a 0%, #153126 52%, #222629 100%);
+  border: 1px solid rgb(255 255 255 / 16%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 22%), 0 28px 60px -28px rgb(13 33 25 / 52%);
+}
+
+.relay-auth-aside-body h2 em {
+  background: linear-gradient(115deg, #86e3ab 0%, #f7ced6 70%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.relay-auth-preview-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border-radius: 20px;
+  background: rgb(255 255 255 / 9%);
+  border: 1px solid rgb(246 203 212 / 28%);
+  backdrop-filter: blur(16px);
+  font-size: 13px;
+  color: #f8eff1;
+}
+
+.relay-auth-card {
+  max-width: 448px;
+  border-radius: 32px;
+  padding: 38px 36px;
+  background: linear-gradient(145deg, rgb(255 255 255 / 84%), rgb(255 246 249 / 68%));
+  border: 1px solid rgb(255 255 255 / 85%);
+  backdrop-filter: blur(26px) saturate(170%);
+  -webkit-backdrop-filter: blur(26px) saturate(170%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 96%),
+    inset 0 -1px 0 rgb(217 108 135 / 14%),
+    0 28px 64px -26px rgb(17 39 30 / 24%);
+}
+
+.relay-auth-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 5px;
+  border-radius: 999px;
+  background: rgb(20 48 37 / 6%);
+  border: 1px solid rgb(255 255 255 / 70%);
+}
+
+.relay-auth-tabs button {
+  padding: 8px 14px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--muted-foreground);
+  transition: background 160ms ease, color 160ms ease, box-shadow 160ms ease;
+}
+
+.relay-auth-tabs button.is-active {
+  background: #ffffff;
+  color: var(--primary);
+  box-shadow: 0 4px 12px -4px rgb(17 39 30 / 18%);
+}
+
+.relay-auth-form input {
+  height: 44px;
+  border-radius: 14px;
+  background: rgb(255 255 255 / 78%);
+  border-color: rgb(27 116 77 / 18%);
+}
+
+.relay-auth-form input:focus-visible {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgb(246 203 212 / 48%);
+}
+
+.relay-auth-form button[type="submit"] {
+  height: 46px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #217d54 0%, #1a6644 100%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 32%), 0 12px 24px -10px rgb(27 116 77 / 55%);
+}
+
+/* Rooms page liquid glass cards & unified topbar + user badge */
+.room-session-bar {
+  background: linear-gradient(90deg, rgb(232 248 238 / 86%), rgb(253 240 244 / 82%));
+  border-bottom: 1px solid rgb(255 255 255 / 78%);
+  backdrop-filter: blur(16px) saturate(150%);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+}
+
+.relay-account-badge {
+  padding: 4px 12px 4px 5px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgb(255 255 255 / 92%), rgb(255 244 247 / 82%));
+  border: 1px solid rgb(27 116 77 / 18%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 96%), 0 6px 16px -10px rgb(17 39 30 / 24%);
+}
+
+.relay-account-badge:hover {
+  border-color: rgb(217 108 135 / 45%);
+  box-shadow: 0 8px 20px -10px rgb(217 108 135 / 32%);
+}
+
+.relay-account-badge [data-slot="avatar"] {
+  box-shadow: 0 0 0 2px rgb(246 203 212 / 70%);
+}
+
+.rooms-card {
+  border-radius: 24px;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  backdrop-filter: blur(20px) saturate(160%);
+  box-shadow: var(--glass-shadow);
+}
+
+.rooms-card-icon {
+  border-radius: 14px;
+  background: linear-gradient(135deg, oklch(0.93 0.045 148), oklch(0.94 0.045 8));
+}
+
+@media (max-width: 960px) {
+  .relay-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 720px) {
+  .relay-bento-grid { grid-template-columns: 1fr; }
+  .relay-auth { padding: 12px; }
+}
+
+@media (max-width: 540px) {
+  .relay-steps { grid-template-columns: 1fr; }
 }

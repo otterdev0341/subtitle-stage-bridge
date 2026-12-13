@@ -14,7 +14,7 @@ export class CropPipeline {
   private worker: Worker;
   private workerUrl: string;
 
-  constructor(raw: MediaStream, crop: CropRect, fps = 30) {
+  constructor(raw: MediaStream, crop: CropRect, fps = 15) {
     this.crop = crop;
     this.video = document.createElement("video");
     this.video.muted = true; this.video.playsInline = true; this.video.srcObject = raw;

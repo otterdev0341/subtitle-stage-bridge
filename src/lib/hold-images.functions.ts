@@ -3,8 +3,8 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { SOURCES } from "@/lib/sources";
 
-/** Break slides, plus each deck id for that deck's own standby image. */
-const SLIDES = ["wait", "title", "technical", ...SOURCES.map((s) => s.id)] as [string, ...string[]];
+/** Break slides, custom KV images, plus each deck id for that deck's own standby image. */
+const SLIDES = ["wait", "title", "technical", "kv", ...SOURCES.map((s) => s.id)] as [string, ...string[]];
 
 const TYPES = { "image/png": "png", "image/jpeg": "jpeg", "image/webp": "webp" } as const;
 

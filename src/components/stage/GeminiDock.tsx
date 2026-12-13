@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeftRight, Mic, MicOff } from "lucide-react";
+import { ArrowLeftRight, Mic, MicOff, Volume2, VolumeX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useServerFn } from "@tanstack/react-start";
 import { createGeminiLiveToken } from "@/lib/gemini-live.functions";
@@ -17,7 +17,7 @@ import {
 import { GeminiSession, type GeminiStatus } from "@/lib/gemini-session";
 import type { TranslationSettings } from "@/lib/account-sync";
 import { useLiveMeter } from "@/hooks/use-room-wallet";
-import { useMicListener } from "@/lib/remote-mic";
+import { micKindLabel, useMicListener, type RemoteMicKind } from "@/lib/remote-mic";
 import { MicInvite } from "@/components/station/MicInvite";
 import type { RoomWallet } from "@/lib/time-wallet.functions";
 
@@ -56,6 +56,13 @@ const readMode = (): TranslateMode => {
 };
 type Shown = { source: string; text: string; pair: Pair };
 
+export type DockAudioState = {
+  status: GeminiStatus;
+  sourceKind: RemoteMicKind | "local";
+  sourceName: string;
+  muted: boolean;
+};
+
 /**
  * Live translation: the Control Room microphone streams to Gemini Live and the
  * translated transcription is published as Program captions.
@@ -68,6 +75,9 @@ export function GeminiDock({
   ready = true,
   roomId,
   onWallet,
+  dockMuted,
+  onDockMutedChange,
+  onAudioState,
 }: {
   settings: TranslationSettings;
   onSettings: (next: TranslationSettings) => void;
@@ -77,6 +87,9 @@ export function GeminiDock({
   /** When set, live translation is metered against the room's time wallet. */
   roomId?: string;
   onWallet?: (wallet: RoomWallet) => void;
+  dockMuted?: boolean;
+  onDockMutedChange?: (muted: boolean) => void;
+  onAudioState?: (state: DockAudioState) => void;
 }) {
   const requestToken = useServerFn(createGeminiLiveToken);
   const stopRef = useRef<() => void>(() => undefined);
@@ -122,7 +135,30 @@ export function GeminiDock({
   const audio = useRef<{ ctx: AudioContext; stream: MediaStream; owned: boolean } | null>(null);
   const remote = useMicListener(roomId);
   const [micSource, setMicSource] = useState("local");
+  const [internalMuted, setInternalMuted] = useState(false);
+  const muted = dockMuted ?? internalMuted;
+  const setMuted = useCallback(
+    (next: boolean) => {
+      setInternalMuted(next);
+      onDockMutedChange?.(next);
+    },
+    [onDockMutedChange],
+  );
+  const mutedRef = useRef(muted);
+  mutedRef.current = muted;
   const remoteMic = remote.mics.find((m) => m.id === micSource) ?? null;
+  const activeSourceKind: RemoteMicKind | "local" = remoteMic ? remoteMic.kind : "local";
+  const activeSourceName = remoteMic ? remoteMic.name : "ไมค์เครื่องนี้";
+  const onAudioStateRef = useRef(onAudioState);
+  onAudioStateRef.current = onAudioState;
+  useEffect(() => {
+    onAudioStateRef.current?.({
+      status,
+      sourceKind: activeSourceKind,
+      sourceName: activeSourceName,
+      muted,
+    });
+  }, [status, activeSourceKind, activeSourceName, muted]);
   const buf = useRef({ src: "", out: "", last: 0 });
   const publishRef = useRef(onPublish);
   publishRef.current = onPublish;
@@ -384,8 +420,10 @@ export function GeminiDock({
       });
       session.current = liveSession;
       if (fast) startClauses();
-      node.port.onmessage = (event: MessageEvent<Float32Array>) =>
+      node.port.onmessage = (event: MessageEvent<Float32Array>) => {
+        if (mutedRef.current) return;
         liveSession.sendAudio(toBase64Pcm(event.data));
+      };
       for (const track of stream.getAudioTracks())
         track.addEventListener(
           "ended",
@@ -511,7 +549,7 @@ export function GeminiDock({
               <option value="local">ไมค์เครื่องนี้</option>
               {remote.mics.map((m) => (
                 <option key={m.id} value={m.id} disabled={!m.stream}>
-                  {m.name}
+                  [{micKindLabel(m.kind)}] {m.name}
                   {m.stream ? "" : " (กำลังเชื่อมต่อ…)"}
                 </option>
               ))}
@@ -533,6 +571,27 @@ export function GeminiDock({
               : `เริ่มแปลจาก ${remoteMic.name}`}
           </Button>
         )}
+        <Button
+          type="button"
+          variant={muted ? "destructive" : "outline"}
+          aria-pressed={muted}
+          onClick={() => setMuted(!muted)}
+          title="ปิด/เปิดการส่งเสียงเข้าแปลของ Dock โดยไม่ต้องหยุดการเชื่อมต่อ"
+        >
+          {muted ? (
+            <>
+              <VolumeX size={16} /> ไมค์ Dock ปิดอยู่
+            </>
+          ) : (
+            <>
+              <Volume2 size={16} /> ปิดไมค์ Dock
+            </>
+          )}
+        </Button>
+        <span className={`control-mic-source-pill is-${activeSourceKind}`}>
+          {micKindLabel(activeSourceKind)}
+          {remoteMic ? ` · ${remoteMic.name}` : ""}
+        </span>
         <span className={`control-gemini-status is-${status}`}>
           {status === "live"
             ? "กำลังแปลสด"
