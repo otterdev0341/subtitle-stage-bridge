@@ -2695,6 +2695,8 @@ body:has(.present-mode) {
 }
 
 .control-dock-body {
+  display: block !important;
+  width: 100%;
   margin-bottom: 12px;
   padding-bottom: 12px;
   border-bottom: 1px solid rgb(255 255 255 / 12%);
@@ -3110,4 +3112,96 @@ body:has(.present-mode) {
   .live-lower-grid { grid-template-columns: 1fr; }
   .tr-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .control-summary.is-slim { border-radius: 22px; }
+}
+
+/* Sticky Floating Mini-LIVE Program PiP Monitor */
+.mini-live-pip {
+  position: fixed;
+  right: 18px;
+  bottom: 84px;
+  z-index: 44;
+  border-radius: 20px;
+  background: linear-gradient(145deg, rgb(16 38 29 / 92%), rgb(26 36 35 / 92%));
+  border: 1px solid rgb(246 203 212 / 34%);
+  backdrop-filter: blur(20px) saturate(165%);
+  -webkit-backdrop-filter: blur(20px) saturate(165%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 22%), 0 22px 48px -18px rgb(6 18 13 / 68%);
+  overflow: hidden;
+}
+
+.mini-live-pip.is-open {
+  width: 286px;
+}
+
+.mini-live-pip.is-min {
+  border-radius: 999px;
+}
+
+.mini-live-pip-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-bottom: 1px solid rgb(255 255 255 / 12%);
+}
+
+.mini-live-pip-dot {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #ff7e75;
+}
+
+.mini-live-pip-dot.is-hold {
+  color: #f7c96d;
+}
+
+.mini-live-pip-dot.is-blackout {
+  color: #b7c2d6;
+}
+
+.mini-live-pip-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.mini-live-pip-btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid rgb(255 255 255 / 18%);
+  background: rgb(255 255 255 / 10%);
+  color: #f4faf6;
+  font-size: 11px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.mini-live-pip-btn:hover {
+  background: rgb(246 203 212 / 24%);
+}
+
+.mini-live-pip-stage {
+  cursor: pointer;
+  padding: 6px;
+}
+
+.mini-live-pip-restore {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 14px;
+  border: 0;
+  background: transparent;
+  color: #f4faf6;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+@media (max-width: 700px) {
+  .mini-live-pip.is-open { width: 210px; right: 10px; bottom: 72px; }
 }

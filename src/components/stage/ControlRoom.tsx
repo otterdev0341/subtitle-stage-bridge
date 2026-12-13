@@ -118,7 +118,13 @@ export function ControlRoom({
   const [restored, setRestored] = useState(false);
   const [tab, setTab] = useState("live");
   const [inviteOpen, setInviteOpen] = useState(false);
+  const [miniLiveOpen, setMiniLiveOpen] = useState(true);
   const [dockExpanded, setDockExpanded] = useState(false);
+  const switchTab = useCallback((next: string) => {
+    setTab(next);
+    setDockExpanded(false);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, []);
   const [dockTab, setDockTab] = useState<"live" | "deck" | "kv" | "transition">("live");
   const [mode, setMode] = useState<StageEditMode>("mask");
   const [autoLive, setAutoLive] = useState(false);
@@ -528,7 +534,7 @@ export function ControlRoom({
             {session.error || notice}
           </p>
         )}
-        <Tabs value={tab} onValueChange={setTab}>
+        <Tabs value={tab} onValueChange={switchTab}>
           <TabsContent value="live">
             <div className="control-monitor-grid">
               <section className="control-card">
@@ -1754,6 +1760,60 @@ export function ControlRoom({
           </footer>
         </Tabs>
       </div>
+
+      {tab !== "live" && (
+        <aside
+          className={`mini-live-pip${miniLiveOpen ? " is-open" : " is-min"}`}
+          aria-label="หน้าต่างพรีวิว Program LIVE"
+        >
+          {miniLiveOpen ? (
+            <>
+              <div className="mini-live-pip-head">
+                <span
+                  className={`mini-live-pip-dot${program.blackout ? " is-blackout" : program.hold ? " is-hold" : " is-live"}`}
+                >
+                  ● {program.blackout ? "จอดำ" : program.hold ? "พักจอ" : "PROGRAM LIVE"}
+                </span>
+                <div className="mini-live-pip-actions">
+                  <button
+                    type="button"
+                    className="mini-live-pip-btn"
+                    onClick={() => switchTab("live")}
+                    title="กลับไปหน้า Live"
+                  >
+                    หน้า Live
+                  </button>
+                  <button
+                    type="button"
+                    className="mini-live-pip-btn"
+                    onClick={() => setMiniLiveOpen(false)}
+                    aria-label="ย่อจอพรีวิว LIVE"
+                    title="ย่อจอพรีวิว"
+                  >
+                    <ChevronDown size={14} />
+                  </button>
+                </div>
+              </div>
+              <div
+                className="mini-live-pip-stage"
+                onClick={() => switchTab("live")}
+                title="คลิกเพื่อกลับไปหน้า Live"
+              >
+                <StageCanvas layout={program} streams={streams} caption="" editable={false} />
+              </div>
+            </>
+          ) : (
+            <button
+              type="button"
+              className="mini-live-pip-restore"
+              onClick={() => setMiniLiveOpen(true)}
+            >
+              <span className="mini-live-pip-dot is-live">●</span> ดูจอ LIVE
+              <ChevronUp size={14} />
+            </button>
+          )}
+        </aside>
+      )}
 
       {inviteOpen && (
         <div
