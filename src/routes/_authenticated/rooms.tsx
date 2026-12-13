@@ -85,16 +85,65 @@ function MyRooms() {
     onSuccess: refresh,
     onError: (e) => toast.error(e instanceof Error && e.message ? e.message : "เปลี่ยนสถานะห้องไม่สำเร็จ"),
   });
-  const controls = (room: RoomRow) => <div className="rooms-item-actions">
-    <Button size="sm" variant={room.is_open ? "outline" : "default"} disabled={toggle.isPending} onClick={() => {
-      if (room.is_open) setClosingRoom(room);
-      else toggle.mutate({ id: room.id, open: true });
-    }}><Power size={14} />{room.is_open ? "ปิดห้อง" : "เปิดห้อง"}</Button>
-    <Button size="icon" variant="ghost" title="เปลี่ยนชื่อ" aria-label={`เปลี่ยนชื่อ ${room.name}`} onClick={() => { setEditing(room.id); setEditName(room.name); }}><Pencil size={15} /></Button>
-    <Button size="icon" variant="ghost" title="ลบห้อง" aria-label={`ลบห้อง ${room.name}`} disabled={remove.isPending} onClick={() => window.confirm(`ลบห้อง "${room.name}"?`) && remove.mutate(room.id)}><Trash2 size={15} /></Button>
-    <Button asChild size="sm" variant="outline" title="Stage: หลาย Deck, Preview/Program และ TAKE" aria-label={`เปิดโหมด Stage ${room.name}`}><Link to="/room/$roomId" params={{ roomId: room.id }} search={{ view: "director" }}><ArrowUpRight size={14} /> Stage</Link></Button>
-    <Button asChild size="sm" title="Meeting: นำเสนอจากเครื่องนี้พร้อมซับแปล" aria-label={`เปิดโหมด Meeting ${room.name}`}><Link to="/room/$roomId" params={{ roomId: room.id }} search={{ view: "present" }}><Play size={14} /> Meeting</Link></Button>
-  </div>;
+  const tableControls = (room: RoomRow) => (
+    <div className="rooms-item-actions">
+      <Button
+        size="sm"
+        variant={room.is_open ? "outline" : "default"}
+        disabled={toggle.isPending}
+        onClick={() => {
+          if (room.is_open) setClosingRoom(room);
+          else toggle.mutate({ id: room.id, open: true });
+        }}
+      >
+        <Power size={14} />
+        {room.is_open ? "ปิดห้อง" : "เปิดห้อง"}
+      </Button>
+      <Button
+        size="icon"
+        variant="ghost"
+        title="เปลี่ยนชื่อ"
+        aria-label={`เปลี่ยนชื่อ ${room.name}`}
+        onClick={() => {
+          setEditing(room.id);
+          setEditName(room.name);
+        }}
+      >
+        <Pencil size={15} />
+      </Button>
+      <Button
+        size="icon"
+        variant="ghost"
+        title="ลบห้อง"
+        aria-label={`ลบห้อง ${room.name}`}
+        disabled={remove.isPending}
+        onClick={() => window.confirm(`ลบห้อง "${room.name}"?`) && remove.mutate(room.id)}
+      >
+        <Trash2 size={15} />
+      </Button>
+      <Button
+        asChild
+        size="sm"
+        variant="outline"
+        title="Stage: หลาย Deck, Preview/Program และ TAKE"
+        aria-label={`เปิดโหมด Stage ${room.name}`}
+      >
+        <Link to="/room/$roomId" params={{ roomId: room.id }} search={{ view: "director" }}>
+          <ArrowUpRight size={14} /> Stage
+        </Link>
+      </Button>
+      <Button
+        asChild
+        size="sm"
+        title="Meeting: นำเสนอจากเครื่องนี้พร้อมซับแปล"
+        aria-label={`เปิดโหมด Meeting ${room.name}`}
+      >
+        <Link to="/room/$roomId" params={{ roomId: room.id }} search={{ view: "present" }}>
+          <Play size={14} /> Meeting
+        </Link>
+      </Button>
+    </div>
+  );
   const roomName = (room: RoomRow) => editing === room.id ? <form className="rooms-rename" onSubmit={(e) => {
     e.preventDefault();
     if (editName.trim()) rename.mutate({ id: room.id, value: editName.trim() });
@@ -124,13 +173,33 @@ function MyRooms() {
         </div></div>
         {rooms.isLoading ? <p className="relay-rooms-empty">กำลังโหลด…</p> : rooms.isError ? <div className="relay-rooms-empty">โหลดห้องไม่สำเร็จ <Button variant="outline" size="sm" onClick={() => void rooms.refetch()}>ลองอีกครั้ง</Button></div> : !rooms.data?.length ? <div className="rooms-empty"><RadioTower size={32} /><p>ยังไม่มีห้อง</p></div> : view === "card" ?
           <ul className="rooms-card-grid">{rooms.data.map((room) => <li className="rooms-card" key={room.id}>
-            <div className="rooms-card-top"><span className="rooms-card-icon"><Monitor size={22} /></span><RoomStatus open={room.is_open} /></div>
-            {roomName(room)}
-            <span className="rooms-item-id">ROOM {room.id.slice(0, 8).toUpperCase()}</span>
-            <p className="rooms-item-date">แก้ไข {updated(room)}</p>
-            {controls(room)}
+            <div className="rooms-card-top">
+              <div className="rooms-card-lead">
+                <span className="rooms-card-icon"><Monitor size={20} /></span>
+                <RoomStatus open={room.is_open} />
+              </div>
+              <div className="rooms-card-utils">
+                <Button size="icon" variant="ghost" title="เปลี่ยนชื่อ" aria-label={`เปลี่ยนชื่อ ${room.name}`} onClick={() => { setEditing(room.id); setEditName(room.name); }}><Pencil size={14} /></Button>
+                <Button size="icon" variant="ghost" title="ลบห้อง" aria-label={`ลบห้อง ${room.name}`} disabled={remove.isPending} onClick={() => window.confirm(`ลบห้อง "${room.name}"?`) && remove.mutate(room.id)}><Trash2 size={14} /></Button>
+                <Button size="sm" variant={room.is_open ? "outline" : "secondary"} disabled={toggle.isPending} onClick={() => {
+                  if (room.is_open) setClosingRoom(room);
+                  else toggle.mutate({ id: room.id, open: true });
+                }}><Power size={13} />{room.is_open ? "ปิดห้อง" : "เปิดห้อง"}</Button>
+              </div>
+            </div>
+            <div className="rooms-card-body">
+              {roomName(room)}
+              <div className="rooms-card-meta">
+                <span className="rooms-item-id">ROOM {room.id.slice(0, 8).toUpperCase()}</span>
+                <span className="rooms-item-date">แก้ไข {updated(room)}</span>
+              </div>
+            </div>
+            <div className="rooms-card-launch">
+              <Button asChild size="sm" title="Meeting: นำเสนอจากเครื่องนี้พร้อมซับแปล" aria-label={`เปิดโหมด Meeting ${room.name}`}><Link to="/room/$roomId" params={{ roomId: room.id }} search={{ view: "present" }}><Play size={14} /> Meeting</Link></Button>
+              <Button asChild size="sm" variant="outline" title="Stage: หลาย Deck, Preview/Program และ TAKE" aria-label={`เปิดโหมด Stage ${room.name}`}><Link to="/room/$roomId" params={{ roomId: room.id }} search={{ view: "director" }}><ArrowUpRight size={14} /> Stage</Link></Button>
+            </div>
           </li>)}</ul> : <div className="rooms-table-scroll"><table className="rooms-table"><thead><tr><th scope="col">ชื่อห้อง</th><th scope="col">สถานะ</th><th scope="col">แก้ไขล่าสุด</th><th scope="col">จัดการ</th></tr></thead><tbody>
-            {rooms.data.map((room) => <tr key={room.id}><td>{roomName(room)}<span className="rooms-item-id">{room.id.slice(0, 8).toUpperCase()}</span></td><td><RoomStatus open={room.is_open} /></td><td className="rooms-item-date">{updated(room)}</td><td>{controls(room)}</td></tr>)}
+            {rooms.data.map((room) => <tr key={room.id}><td>{roomName(room)}<span className="rooms-item-id">{room.id.slice(0, 8).toUpperCase()}</span></td><td><RoomStatus open={room.is_open} /></td><td className="rooms-item-date">{updated(room)}</td><td>{tableControls(room)}</td></tr>)}
           </tbody></table></div>}
       </section>
       <CloseRoomDialog open={closingRoom !== null} onOpenChange={(open) => { if (!open) setClosingRoom(null); }}
