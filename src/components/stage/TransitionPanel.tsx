@@ -154,7 +154,6 @@ export function TransitionPanel({ value, durationMs, onChange, onDurationChange 
                 {item.name} <small>{item.label}</small>
               </strong>
               <p>{item.description}</p>
-              <span className="tr-card-use">{item.useCase}</span>
             </button>
           );
         })}

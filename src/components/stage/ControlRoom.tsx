@@ -8,14 +8,24 @@ import {
   Copy,
   ExternalLink,
   Laptop,
+  Link2,
   Mic,
   MicOff,
+  Monitor,
   PanelBottom,
   PanelTop,
+  Power,
   Volume2,
   VolumeX,
+  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { useStageHistory } from "@/hooks/use-stage-history";
 import { useShowKeyboard } from "@/hooks/use-show-keyboard";
@@ -89,7 +99,15 @@ import {
   type KvVariant,
 } from "@/lib/kv-library";
 
-export function ControlRoom({ roomId }: { roomId: string }) {
+export function ControlRoom({
+  roomId,
+  closingRoom = false,
+  onCloseRoom,
+}: {
+  roomId: string;
+  closingRoom?: boolean;
+  onCloseRoom?: () => void;
+}) {
   const history = useStageHistory();
   const { layout: draft, setLayout: setDraft } = history;
   const [program, renderProgram] = useState<StageLayout>(() => ({
@@ -99,6 +117,7 @@ export function ControlRoom({ roomId }: { roomId: string }) {
   const programRef = useRef(program);
   const [restored, setRestored] = useState(false);
   const [tab, setTab] = useState("live");
+  const [inviteOpen, setInviteOpen] = useState(false);
   const [dockExpanded, setDockExpanded] = useState(false);
   const [dockTab, setDockTab] = useState<"live" | "deck" | "kv" | "transition">("live");
   const [mode, setMode] = useState<StageEditMode>("mask");
@@ -370,7 +389,7 @@ export function ControlRoom({ roomId }: { roomId: string }) {
           </span>
         </div>
         <div className="control-actions">
-          <Button asChild>
+          <Button asChild size="sm">
             <a
               href={roomPath(roomId, "present")}
               title="Meeting: นำเสนอจากเครื่องเดียวพร้อมซับ ไม่ต้องกด TAKE"
@@ -378,95 +397,117 @@ export function ControlRoom({ roomId }: { roomId: string }) {
               ไปโหมด Meeting
             </a>
           </Button>
-          <Button variant="outline" onClick={() => void copy("presenter")}>
-            คัดลอก Presenter Link
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button size="sm" variant="outline">
+                <Monitor size={14} /> จอฉาย <ChevronDown size={13} />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-56">
+              <DropdownMenuItem
+                onClick={() => {
+                  window.open(
+                    roomPath(roomId, "presenter"),
+                    `presenter-${roomId}`,
+                    "popup,width=1280,height=720",
+                  );
+                }}
+              >
+                <ExternalLink size={14} /> เปิด Presenter (หน้าต่างแยก)
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => void copy("presenter")}>
+                <Copy size={14} /> คัดลอก Presenter Link
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <a href={roomPath(roomId, "stage")} target="_blank" rel="noreferrer">
+                  <Monitor size={14} /> จอฉายพร้อมปุ่มลัด
+                </a>
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => {
+                  window.open(
+                    roomPath(roomId, "captions"),
+                    `captions-${roomId}`,
+                    "popup,width=1100,height=340",
+                  );
+                }}
+              >
+                <Captions size={14} /> เปิดหน้าต่างซับแยก (Realtime)
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <Button size="sm" variant="outline" onClick={() => setInviteOpen(true)}>
+            <Link2 size={14} /> เชิญ / PIN
           </Button>
-          <Button asChild variant="outline">
-            <a
-              href={roomPath(roomId, "presenter")}
-              target={`presenter-${roomId}`}
-              rel="noreferrer"
-              title="เปิดเป็นหน้าต่างแยก ลากไปจอโปรเจกเตอร์แล้วกด F"
-              onClick={(event) => {
-                // A separate window keeps this Control Room visible (and unthrottled)
-                // while the Presenter is full screen on the projector.
-                const win = window.open(
-                  roomPath(roomId, "presenter"),
-                  `presenter-${roomId}`,
-                  "popup,width=1280,height=720",
-                );
-                if (win) event.preventDefault();
-              }}
+          {onCloseRoom && (
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={closingRoom}
+              onClick={onCloseRoom}
+              title="ปิดห้องหยุดรับภาพทั้งหมด"
             >
-              เปิด Presenter
-            </a>
-          </Button>
-          <Button asChild variant="outline">
-            <a href={roomPath(roomId, "stage")} target="_blank" rel="noreferrer">
-              จอฉายพร้อมปุ่มลัด
-            </a>
-          </Button>
+              <Power size={14} /> ปิดห้อง
+            </Button>
+          )}
           <WalletBadge wallet={wallet.wallet} error={wallet.error} onRedeem={wallet.redeem} />
           <AccountMenu />
         </div>
       </header>
       <div className="control-main">
-        <div className="control-summary">
-          <div>
+        <div className="control-summary is-slim">
+          <div className="control-slim-left">
             <h1>Stage</h1>
-            <p className="control-status-line">
-              <span
-                className={`control-state-pill ${
-                  program.blackout ? "is-blackout" : program.hold ? "is-hold" : "is-live"
-                }`}
-              >
-                {program.blackout
-                  ? "จอดำ"
-                  : program.hold
-                    ? `พักจอ · ${program.hold.customTitle || program.holdTexts[program.hold.id].title}`
-                    : "LIVE"}
-              </span>
-              <span>
-                {SOURCES.filter((s) => streams[s.id]).length}/{SOURCES.length} Deck ออนไลน์
-              </span>
-              <span className={dirty ? "control-dirty" : "control-muted"}>
-                {dirty ? "● มี Preview รอส่ง" : "ฉากตรงกับ Program"}
-              </span>
-              <span
-                className={`control-mic-source-pill is-${dockAudio.sourceKind}${dockAudio.status === "live" && !dockMuted ? " is-active" : ""}${dockMuted ? " is-muted" : ""}`}
-                title={
-                  dockAudio.sourceKind === "tauri"
-                    ? "รับเสียงจาก Live Relay App บน Desktop (ไม่ใช่ไมค์ Chrome)"
-                    : "แหล่งเสียงที่กำลังใช้แปลสดในห้องควบคุม"
-                }
-              >
-                {dockMuted ? (
-                  <MicOff size={12} />
-                ) : dockAudio.sourceKind === "tauri" ? (
-                  <Laptop size={12} />
-                ) : (
-                  <Mic size={12} />
-                )}
-                {micKindLabel(dockAudio.sourceKind)}
-                {dockAudio.sourceKind !== "local" ? ` · ${dockAudio.sourceName}` : ""}
-                {dockMuted
-                  ? " (ปิดไมค์อยู่)"
-                  : dockAudio.sourceKind === "tauri"
-                    ? " · ไม่ใช่ไมค์ Chrome"
-                    : dockAudio.status === "live"
-                      ? " · กำลังแปล"
-                      : ""}
-              </span>
-              <button
-                type="button"
-                className={`control-mic-mute-chip${dockMuted ? " is-muted" : ""}`}
-                onClick={() => setDockMuted((m) => !m)}
-                aria-pressed={dockMuted}
-                title="ปิดหรือเปิดไมค์ของ Dock แปลสดจากหน้านี้ได้ทันที"
-              >
-                {dockMuted ? "เปิดไมค์ Dock" : "ปิดไมค์ Dock"}
-              </button>
-            </p>
+            <span
+              className={`control-state-pill ${
+                program.blackout ? "is-blackout" : program.hold ? "is-hold" : "is-live"
+              }`}
+            >
+              {program.blackout
+                ? "จอดำ"
+                : program.hold
+                  ? `พักจอ · ${program.hold.customTitle || program.holdTexts[program.hold.id].title}`
+                  : "LIVE"}
+            </span>
+            <span className="control-slim-meta">
+              {SOURCES.filter((s) => streams[s.id]).length}/{SOURCES.length} Deck
+            </span>
+            <span className={dirty ? "control-dirty" : "control-muted"}>
+              {dirty ? "● มี Preview รอส่ง" : "ตรงกับ Program"}
+            </span>
+            <span
+              className={`control-mic-source-pill is-${dockAudio.sourceKind}${dockAudio.status === "live" && !dockMuted ? " is-active" : ""}${dockMuted ? " is-muted" : ""}`}
+              title={
+                dockAudio.sourceKind === "tauri"
+                  ? "รับเสียงจาก Live Relay App บน Desktop (ไม่ใช่ไมค์ Chrome)"
+                  : "แหล่งเสียงที่กำลังใช้แปลสดในห้องควบคุม"
+              }
+            >
+              {dockMuted ? (
+                <MicOff size={12} />
+              ) : dockAudio.sourceKind === "tauri" ? (
+                <Laptop size={12} />
+              ) : (
+                <Mic size={12} />
+              )}
+              {micKindLabel(dockAudio.sourceKind)}
+              {dockAudio.sourceKind !== "local" ? ` · ${dockAudio.sourceName}` : ""}
+              {dockMuted
+                ? " (ปิดไมค์อยู่)"
+                : dockAudio.sourceKind === "tauri"
+                  ? " · ไม่ใช่ไมค์ Chrome"
+                  : dockAudio.status === "live"
+                    ? " · กำลังแปล"
+                    : ""}
+            </span>
+            <button
+              type="button"
+              className={`control-mic-mute-chip${dockMuted ? " is-muted" : ""}`}
+              onClick={() => setDockMuted((m) => !m)}
+              aria-pressed={dockMuted}
+            >
+              {dockMuted ? "เปิดไมค์ Dock" : "ปิดไมค์ Dock"}
+            </button>
           </div>
           <div className="control-take-group">
             <label className="control-autolive-toggle" title="เปิดเพื่อให้อัปเดตออกจอ LIVE ทันทีที่ปรับเฟรมโดยไม่ต้องกด TAKE">
@@ -475,10 +516,10 @@ export function ControlRoom({ roomId }: { roomId: string }) {
                 checked={autoLive}
                 onChange={(e) => setAutoLive(e.target.checked)}
               />
-              <span>ออกจอทันที (Auto-Live)</span>
+              <span>Auto-Live</span>
             </label>
-            <Button className="control-take" onClick={take}>
-              TAKE · ส่ง Preview ขึ้น LIVE <kbd>Space</kbd>
+            <Button size="sm" className="control-take" onClick={take}>
+              TAKE <kbd>Space</kbd>
             </Button>
           </div>
         </div>
@@ -516,46 +557,44 @@ export function ControlRoom({ roomId }: { roomId: string }) {
                 <p className="control-muted">ภาพเดียวกับ Presenter · ไม่มีกรอบแก้ไข</p>
               </section>
             </div>
-            <div className="control-source-strip">
-              {SOURCES.map((s) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  onClick={() => {
-                    select(s.id);
-                    setTab("sources");
-                  }}
-                >
-                  <strong>{deckLabel(s.id)}</strong>
-                  <span className={`deck-status-pill${streams[s.id] ? " is-online" : " is-offline"}`}>
-                    <span className={`control-source-dot${streams[s.id] ? " is-online" : ""}`} />
-                    {streams[s.id] ? "Online" : "Offline"}
-                  </span>
-                  <span className="control-muted">
-                    {program.deckStandby?.[s.id]
-                      ? "พักจอ"
-                      : program.layers[s.id].visible
-                        ? "บน Program"
-                        : "ซ่อน"}
-                  </span>
-                </button>
-              ))}
-            </div>
-            {pinnedKvs.length > 0 && (
-              <section className="control-card kv-pinned-bar">
-                <div className="control-section-heading">
-                  <div>
-                    <h2>KV ปักหมุด · ส่งขึ้นจอ LIVE ด่วน</h2>
-                    <p className="control-muted">ภาพพักหน้าจอและรูป Speaker ที่ปักหมุดไว้จากแท็บ KV</p>
-                  </div>
-                  <div className="flex items-center gap-2">
+            <div className="live-lower-grid">
+              <section className="control-card live-decks-card">
+                <div className="control-section-heading mb-3">
+                  <h2>Decks (1–7)</h2>
+                  <Button size="sm" variant="ghost" onClick={() => setTab("sources")}>
+                    ดูพรีวิวทุกจอ
+                  </Button>
+                </div>
+                <div className="live-decks-compact">
+                  {SOURCES.map((s) => (
+                    <button
+                      key={s.id}
+                      type="button"
+                      className={`live-deck-chip${program.layers[s.id].visible ? " is-on" : ""}`}
+                      onClick={() => {
+                        select(s.id);
+                        setTab("sources");
+                      }}
+                    >
+                      <span className={`control-source-dot${streams[s.id] ? " is-online" : ""}`} />
+                      <strong>{deckLabel(s.id)}</strong>
+                      <small>{streams[s.id] ? "Online" : "Offline"}</small>
+                    </button>
+                  ))}
+                </div>
+              </section>
+
+              <section className="control-card live-kv-card">
+                <div className="control-section-heading mb-3">
+                  <h2>KV ปักหมุด · ส่งขึ้นจอ LIVE</h2>
+                  <div className="flex items-center gap-1.5">
                     {program.hold && (
                       <Button size="sm" variant="destructive" onClick={clearKvLive}>
-                        กลับไปภาพสด
+                        กลับภาพสด
                       </Button>
                     )}
-                    <Button size="sm" variant="outline" onClick={() => setTab("hold")}>
-                      จัดการ KV ทั้งหมด
+                    <Button size="sm" variant="ghost" onClick={() => setTab("hold")}>
+                      จัดการ KV
                     </Button>
                   </div>
                 </div>
@@ -585,13 +624,16 @@ export function ControlRoom({ roomId }: { roomId: string }) {
                             {variant ? resolutionBadge(variant) : item.note || "สไลด์ข้อความ"}
                           </small>
                         </div>
-                        <span className="kv-pinned-status">{isLive ? "● ON AIR" : "ส่งขึ้นจอ"}</span>
+                        <span className="kv-pinned-status">{isLive ? "● LIVE" : "ส่งขึ้นจอ"}</span>
                       </button>
                     );
                   })}
+                  {pinnedKvs.length === 0 && (
+                    <p className="control-muted text-xs">ปักหมุด KV ในแท็บ KV เพื่อกดส่งด่วนจากที่นี่</p>
+                  )}
                 </div>
               </section>
-            )}
+            </div>
             <details className="control-card">
               <summary>พักจอเฉพาะ Deck ด้วยสไลด์ข้อความ · คำสั่ง LIVE ทันที</summary>
               <label>
@@ -949,120 +991,95 @@ export function ControlRoom({ roomId }: { roomId: string }) {
             })()}
           </TabsContent>
           <TabsContent value="sources">
-            <section className="control-card mb-4">
-              <div className="control-section-heading">
-                <div>
-                  <h2>Decks · พรีวิวสัญญาณทุกจอแบบเรียลไทม์</h2>
-                  <p className="control-muted">
-                    ดูภาพสดและสถานะ Online / Offline ของทุก Deck พร้อมสั่งแสดงหรือซ่อนบน LIVE ได้ทันที
-                  </p>
+            <div className="decks-split-layout">
+              <section className="control-card">
+                <div className="control-section-heading mb-3">
+                  <div>
+                    <h2>Decks · พรีวิวสัญญาณทุกจอ</h2>
+                    <p className="control-muted">คลิกการ์ดเพื่อตั้งค่าด้านขวา หรือกดปุ่มเพื่อเปิด/ซ่อนบน LIVE</p>
+                  </div>
+                  <span className="deck-online-summary">
+                    Online {SOURCES.filter((s) => streams[s.id]).length} / {SOURCES.length}
+                  </span>
                 </div>
-                <span className="deck-online-summary">
-                  Online {SOURCES.filter((s) => streams[s.id]).length} / {SOURCES.length} Decks
-                </span>
-              </div>
-              <div className="deck-preview-grid">
-                {SOURCES.map((s) => {
-                  const online = !!streams[s.id];
-                  const onProgram = program.layers[s.id].visible;
-                  const isSelected = active === s.id;
-                  return (
-                    <article
-                      key={s.id}
-                      className={`deck-preview-card${isSelected ? " is-selected" : ""}${online ? " is-online" : ""}`}
-                    >
-                      <div className="deck-preview-media" onClick={() => select(s.id)}>
-                        {online ? (
-                          <CroppedVideo stream={streams[s.id]!} />
-                        ) : draft.holdImages?.[s.id] ? (
-                          <img
-                            className="control-deck-standby-preview"
-                            src={draft.holdImages[s.id]}
-                            alt={`ภาพพักจอ ${deckLabel(s.id)}`}
-                          />
-                        ) : (
-                          <div className="deck-preview-offline">
-                            <span>ไม่มีสัญญาณภาพ</span>
+                <div className="deck-preview-grid">
+                  {SOURCES.map((s) => {
+                    const online = !!streams[s.id];
+                    const onProgram = program.layers[s.id].visible;
+                    const isSelected = active === s.id;
+                    return (
+                      <article
+                        key={s.id}
+                        className={`deck-preview-card${isSelected ? " is-selected" : ""}${online ? " is-online" : ""}`}
+                      >
+                        <div className="deck-preview-media" onClick={() => select(s.id)}>
+                          {online ? (
+                            <CroppedVideo stream={streams[s.id]!} />
+                          ) : draft.holdImages?.[s.id] ? (
+                            <img
+                              className="control-deck-standby-preview"
+                              src={draft.holdImages[s.id]}
+                              alt={`ภาพพักจอ ${deckLabel(s.id)}`}
+                            />
+                          ) : (
+                            <div className="deck-preview-offline">
+                              <span>ไม่มีสัญญาณภาพ</span>
+                            </div>
+                          )}
+                          <span className={`deck-status-pill is-overlay${online ? " is-online" : " is-offline"}`}>
+                            <span className={`control-source-dot${online ? " is-online" : ""}`} />
+                            {online ? "Online" : "Offline"}
+                          </span>
+                        </div>
+                        <div className="deck-preview-body">
+                          <div className="deck-preview-title">
+                            <strong>{sourceTitle(s.id, draft.layers[s.id].name)}</strong>
+                            <span className="control-muted text-xs">{deckLabel(s.id)}</span>
                           </div>
-                        )}
-                        <span className={`deck-status-pill is-overlay${online ? " is-online" : " is-offline"}`}>
-                          <span className={`control-source-dot${online ? " is-online" : ""}`} />
-                          {online ? "Online" : "Offline"}
-                        </span>
-                      </div>
-                      <div className="deck-preview-body">
-                        <div className="deck-preview-title">
-                          <strong>{sourceTitle(s.id, draft.layers[s.id].name)}</strong>
-                          <span className="control-muted text-xs">{deckLabel(s.id)}</span>
+                          <div className="deck-preview-actions">
+                            <Button
+                              size="sm"
+                              variant={onProgram ? "default" : "outline"}
+                              onClick={() =>
+                                commit((current) => ({
+                                  ...current,
+                                  layers: {
+                                    ...current.layers,
+                                    [s.id]: { ...current.layers[s.id], visible: !onProgram },
+                                  },
+                                }))
+                              }
+                            >
+                              {onProgram ? "บน LIVE" : "แสดงบน LIVE"}
+                            </Button>
+                            <Button size="sm" variant="ghost" onClick={() => select(s.id)}>
+                              ตั้งค่า
+                            </Button>
+                          </div>
                         </div>
-                        <div className="deck-preview-actions">
-                          <Button
-                            size="sm"
-                            variant={onProgram ? "default" : "outline"}
-                            onClick={() =>
-                              commit((current) => ({
-                                ...current,
-                                layers: {
-                                  ...current.layers,
-                                  [s.id]: { ...current.layers[s.id], visible: !onProgram },
-                                },
-                              }))
-                            }
-                          >
-                            {onProgram ? "บน LIVE" : "แสดงบน LIVE"}
-                          </Button>
-                          <Button size="sm" variant="ghost" onClick={() => select(s.id)}>
-                            ตั้งค่า
-                          </Button>
-                        </div>
-                      </div>
-                    </article>
-                  );
-                })}
-              </div>
-            </section>
-            <section className="control-card">
-              <h2>ตั้งค่าราย Deck</h2>
-              <p className="control-muted">
-                เลือกดูและตั้งค่าได้ทีละ Deck · การเลือกแท็บไม่เปลี่ยนภาพบน LIVE
-              </p>
-              <Tabs value={active} onValueChange={(id) => select(id as SourceId)}>
-                <TabsList
-                  className="control-source-tabs"
-                  aria-label={`เลือก Deck 1 ถึง ${SOURCES.length}`}
-                >
+                      </article>
+                    );
+                  })}
+                </div>
+              </section>
+
+              <aside className="control-card decks-inspector">
+                <h2>ตั้งค่า {deckLabel(active)}</h2>
+                <Tabs value={active} onValueChange={(id) => select(id as SourceId)}>
+                  <TabsList
+                    className="control-source-tabs is-compact"
+                    aria-label={`เลือก Deck 1 ถึง ${SOURCES.length}`}
+                  >
+                    {SOURCES.map((s) => (
+                      <TabsTrigger key={s.id} value={s.id}>
+                        <span className={`control-source-dot${streams[s.id] ? " is-online" : ""}`} />
+                        {deckLabel(s.id)}
+                      </TabsTrigger>
+                    ))}
+                  </TabsList>
                   {SOURCES.map((s) => (
-                    <TabsTrigger key={s.id} value={s.id}>
-                      <span className={`control-source-dot${streams[s.id] ? " is-online" : ""}`} />
-                      {deckLabel(s.id)}
-                    </TabsTrigger>
-                  ))}
-                </TabsList>
-                {SOURCES.map((s) => (
-                  <TabsContent key={s.id} value={s.id}>
-                    <div className="control-source-detail">
-                      <div className="control-source-video">
-                        {streams[s.id] ? (
-                          <CroppedVideo stream={streams[s.id]!} />
-                        ) : draft.holdImages?.[s.id] ? (
-                          <img
-                            className="control-deck-standby-preview"
-                            src={draft.holdImages[s.id]}
-                            alt={`ภาพพักจอ ${deckLabel(s.id)}`}
-                          />
-                        ) : (
-                          <p>ยังไม่มีสัญญาณจาก {deckLabel(s.id)}</p>
-                        )}
-                      </div>
-                      <div>
-                        <h3>{sourceTitle(s.id, draft.layers[s.id].name)}</h3>
-                        <p>{streams[s.id] ? "เชื่อมต่อแล้ว" : "รอเครื่องส่ง"}</p>
-                        <p>
-                          Program: {program.layers[s.id].visible ? "เปิดแสดง" : "ซ่อนอยู่"}
-                          {program.blackout || program.hold?.target === "stage"
-                            ? " · ถูกปิดทับด้วยพักจอ/จอดำ"
-                            : ""}
-                        </p>
+                    <TabsContent key={s.id} value={s.id}>
+                      <div className="decks-inspector-body">
                         <label>
                           ชื่อ Deck (ไม่บังคับ)
                           <input
@@ -1073,20 +1090,20 @@ export function ControlRoom({ roomId }: { roomId: string }) {
                           />
                         </label>
                         <div className="control-actions">
-                          <Button variant="outline" onClick={() => void copy(s.id)}>
+                          <Button size="sm" variant="outline" onClick={() => void copy(s.id)}>
                             คัดลอกลิงก์ส่งภาพ
                           </Button>
-                          <Button asChild variant="outline">
+                          <Button asChild size="sm" variant="outline">
                             <a href={roomPath(roomId, s.id)} target="_blank" rel="noreferrer">
                               เปิดเครื่องส่ง
                             </a>
                           </Button>
-                          <Button onClick={() => setTab("stage")}>จัดตำแหน่งใน Preview</Button>
+                          <Button size="sm" onClick={() => setTab("stage")}>จัดตำแหน่ง</Button>
                         </div>
                         <fieldset className="control-deck-standby">
                           <legend>ภาพพักจอของ {deckLabel(s.id)}</legend>
-                          <p className="control-muted">
-                            ขึ้นแทนภาพของ Deck นี้เมื่อกดพักจอ หรือเมื่อเครื่องส่งหลุด
+                          <p className="control-muted text-xs">
+                            ขึ้นแทนเมื่อกดพักจอ หรือเมื่อเครื่องส่งหลุด
                           </p>
                           <div className="control-actions">
                             <label className="control-file-button">
@@ -1104,6 +1121,7 @@ export function ControlRoom({ roomId }: { roomId: string }) {
                             {draft.holdImages?.[s.id] && (
                               <>
                                 <Button
+                                  size="sm"
                                   variant={program.deckStandby?.[s.id] ? "default" : "outline"}
                                   aria-pressed={!!program.deckStandby?.[s.id]}
                                   onClick={() => toggleDeckStandby(s.id)}
@@ -1112,7 +1130,7 @@ export function ControlRoom({ roomId }: { roomId: string }) {
                                     ? `กลับไปภาพสดของ ${deckLabel(s.id)}`
                                     : `พักจอ ${deckLabel(s.id)} บน LIVE`}
                                 </Button>
-                                <Button variant="ghost" onClick={() => removeImage(s.id)}>
+                                <Button size="sm" variant="ghost" onClick={() => removeImage(s.id)}>
                                   ลบภาพ
                                 </Button>
                               </>
@@ -1120,36 +1138,10 @@ export function ControlRoom({ roomId }: { roomId: string }) {
                           </div>
                         </fieldset>
                       </div>
-                    </div>
-                  </TabsContent>
-                ))}
-              </Tabs>
-            </section>
-            <div className="control-source-strip">
-              {SOURCES.map((s) => (
-                <div key={s.id}>
-                  <strong>{deckLabel(s.id)}</strong>
-                  <span>{streams[s.id] ? "เชื่อมต่อแล้ว" : "Offline"}</span>
-                  <Button
-                    variant="outline"
-                    aria-pressed={program.layers[s.id].visible}
-                    onClick={() =>
-                      commit((current) => ({
-                        ...current,
-                        layers: {
-                          ...current.layers,
-                          [s.id]: {
-                            ...current.layers[s.id],
-                            visible: !current.layers[s.id].visible,
-                          },
-                        },
-                      }))
-                    }
-                  >
-                    {program.layers[s.id].visible ? `ซ่อนจาก LIVE` : `แสดงบน LIVE`}
-                  </Button>
-                </div>
-              ))}
+                    </TabsContent>
+                  ))}
+                </Tabs>
+              </aside>
             </div>
           </TabsContent>
           <TabsContent value="stage">
@@ -1437,11 +1429,9 @@ export function ControlRoom({ roomId }: { roomId: string }) {
                 </label>
               </div>
             </section>
-          </TabsContent>
-          <TabsContent value="templates">
-            <section className="control-card">
-              <h2>เทมเพลต</h2>
-              <div className="control-template-grid">
+            <details className="control-card mt-4">
+              <summary>เทมเพลตฉาก &amp; ปุ่มลัด Layout 4–8</summary>
+              <div className="control-template-grid mt-3">
                 {allTemplates.map((t) => (
                   <div key={t.id}>
                     <button
@@ -1512,7 +1502,7 @@ export function ControlRoom({ roomId }: { roomId: string }) {
                   </label>
                 ))}
               </div>
-            </section>
+            </details>
           </TabsContent>
           <TabsContent value="hold">
             <KvLibraryPanel
@@ -1717,11 +1707,8 @@ export function ControlRoom({ roomId }: { roomId: string }) {
                 <TabsTrigger value="sources">Decks</TabsTrigger>
                 <TabsTrigger value="hold">KV</TabsTrigger>
                 <TabsTrigger value="transition">Transition</TabsTrigger>
-                <TabsTrigger value="sound">Sound</TabsTrigger>
-                <TabsTrigger value="translate">แปลสด</TabsTrigger>
+                <TabsTrigger value="translate">แปลสด &amp; เสียง</TabsTrigger>
                 <TabsTrigger value="stage">จัดเวที</TabsTrigger>
-                <TabsTrigger value="templates">เทมเพลต</TabsTrigger>
-                <TabsTrigger value="links">ลิงก์</TabsTrigger>
               </TabsList>
 
               <div className="control-dock-quick">
@@ -1767,6 +1754,96 @@ export function ControlRoom({ roomId }: { roomId: string }) {
           </footer>
         </Tabs>
       </div>
+
+      {inviteOpen && (
+        <div
+          className="kv-preview-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="เชิญเพื่อน ลิงก์ห้อง และ PIN"
+          onClick={() => setInviteOpen(false)}
+        >
+          <div className="kv-preview-modal invite-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="kv-preview-head">
+              <div>
+                <h3>เชิญเพื่อน · ลิงก์ห้อง &amp; PIN</h3>
+                <p className="control-muted text-sm">
+                  ส่งลิงก์ Deck 1–7 ให้เครื่องแชร์จอ หรือคัดลอก Endpoint + PIN สำหรับ Live Relay App
+                </p>
+              </div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label="ปิดหน้าต่างเชิญ"
+                onClick={() => setInviteOpen(false)}
+              >
+                <X size={18} />
+              </Button>
+            </div>
+            <GuestAccessPanel roomId={roomId} />
+            <ul className="control-link-list invite-link-list">
+              {SOURCES.map((s) => (
+                <li key={s.id}>
+                  <span
+                    className={`relay-connection-light${streams[s.id] ? " is-online" : ""}`}
+                  />
+                  <strong>{deckLabel(s.id)}</strong>
+                  <span className="control-muted">
+                    {streams[s.id] ? "กำลังส่งภาพ" : "ยังไม่เชื่อมต่อ"}
+                  </span>
+                  <Button variant="outline" size="sm" onClick={() => void copy(s.id)}>
+                    คัดลอกลิงก์
+                  </Button>
+                </li>
+              ))}
+              <li>
+                <span
+                  className={`relay-connection-light${dockAudio.tauriConnected ? " is-online" : ""}`}
+                />
+                <strong>Live Relay App (Desktop · ส่งเสียงข้ามแท็บ)</strong>
+                <span className="control-muted">
+                  Room ID: <code>{roomId}</code>
+                </span>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    void navigator.clipboard
+                      .writeText(companionMicEndpoint(window.location.origin))
+                      .then(() => setNotice("คัดลอกลิงก์ API สำหรับ Live Relay App แล้ว"))
+                      .catch(() => setNotice("คัดลอกลิงก์ไม่สำเร็จ"));
+                  }}
+                >
+                  คัดลอกลิงก์ App
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    void navigator.clipboard
+                      .writeText(roomId)
+                      .then(() => setNotice("คัดลอก Room ID แล้ว"))
+                      .catch(() => setNotice("คัดลอก Room ID ไม่สำเร็จ"));
+                  }}
+                >
+                  คัดลอก ID
+                </Button>
+              </li>
+              <li>
+                <span
+                  className={`relay-connection-light${session.participants.some((p) => p.role === "translation-display") ? " is-online" : ""}`}
+                />
+                <strong>หน้าต่างซับแปลสด Realtime (แยกจอ)</strong>
+                <span className="control-muted">เปิดเฉพาะซับบนอีกจอหรือ OBS</span>
+                <Button variant="outline" size="sm" onClick={() => void copy("captions")}>
+                  คัดลอกลิงก์
+                </Button>
+              </li>
+            </ul>
+          </div>
+        </div>
+      )}
     </main>
   );
 }

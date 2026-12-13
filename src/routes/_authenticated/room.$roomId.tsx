@@ -127,9 +127,10 @@ function BroadcastRoom() {
       </main>
     );
 
+  const isStageDirector = director && view !== "present";
   return (
     <div key={access.data?.signaling_key}>
-      {director && (
+      {director && !isStageDirector && (
         <div className="room-session-bar">
           <RoomStatus open={true} />
           <Button
@@ -157,7 +158,12 @@ function BroadcastRoom() {
       ) : isSourceId(view) ? (
         <RemoteStation key={`${roomId}-${view}`} roomId={roomId} role={view} />
       ) : director ? (
-        <ControlRoom key={roomId} roomId={roomId} />
+        <ControlRoom
+          key={roomId}
+          roomId={roomId}
+          closingRoom={toggle.isPending}
+          onCloseRoom={() => setConfirmClose(true)}
+        />
       ) : (
         <OutputRoom key={`${roomId}-${view}`} roomId={roomId} presenter={view === "presenter"} />
       )}
