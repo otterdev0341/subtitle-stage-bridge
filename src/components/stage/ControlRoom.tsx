@@ -107,8 +107,9 @@ export function ControlRoom({ roomId }: { roomId: string }) {
   const [dockAudio, setDockAudio] = useState<DockAudioState>({
     status: "idle",
     sourceKind: "local",
-    sourceName: "ไมค์เครื่องนี้",
+    sourceName: "ไมค์จาก Chrome (เครื่องนี้)",
     muted: false,
+    tauriConnected: false,
   });
   const [zoom, setZoom] = useState(0);
   const [notice, setNotice] = useState("");
@@ -433,12 +434,28 @@ export function ControlRoom({ roomId }: { roomId: string }) {
               </span>
               <span
                 className={`control-mic-source-pill is-${dockAudio.sourceKind}${dockAudio.status === "live" && !dockMuted ? " is-active" : ""}${dockMuted ? " is-muted" : ""}`}
-                title="แหล่งเสียงที่กำลังใช้แปลสดในห้องควบคุม"
+                title={
+                  dockAudio.sourceKind === "tauri"
+                    ? "รับเสียงจาก Live Relay App บน Desktop (ไม่ใช่ไมค์ Chrome)"
+                    : "แหล่งเสียงที่กำลังใช้แปลสดในห้องควบคุม"
+                }
               >
-                {dockMuted ? <MicOff size={12} /> : <Mic size={12} />}
+                {dockMuted ? (
+                  <MicOff size={12} />
+                ) : dockAudio.sourceKind === "tauri" ? (
+                  <Laptop size={12} />
+                ) : (
+                  <Mic size={12} />
+                )}
                 {micKindLabel(dockAudio.sourceKind)}
                 {dockAudio.sourceKind !== "local" ? ` · ${dockAudio.sourceName}` : ""}
-                {dockMuted ? " (ปิดไมค์อยู่)" : dockAudio.status === "live" ? " · กำลังแปล" : ""}
+                {dockMuted
+                  ? " (ปิดไมค์อยู่)"
+                  : dockAudio.sourceKind === "tauri"
+                    ? " · ไม่ใช่ไมค์ Chrome"
+                    : dockAudio.status === "live"
+                      ? " · กำลังแปล"
+                      : ""}
               </span>
               <button
                 type="button"
@@ -471,17 +488,6 @@ export function ControlRoom({ roomId }: { roomId: string }) {
           </p>
         )}
         <Tabs value={tab} onValueChange={setTab}>
-          <TabsList className="control-main-tabs" aria-label="งานควบคุมเวที">
-            <TabsTrigger value="live">Live</TabsTrigger>
-            <TabsTrigger value="sources">Decks</TabsTrigger>
-            <TabsTrigger value="hold">KV</TabsTrigger>
-            <TabsTrigger value="transition">Transition</TabsTrigger>
-            <TabsTrigger value="sound">Sound</TabsTrigger>
-            <TabsTrigger value="translate">แปลสด</TabsTrigger>
-            <TabsTrigger value="stage">จัดเวที</TabsTrigger>
-            <TabsTrigger value="templates">เทมเพลต</TabsTrigger>
-            <TabsTrigger value="links">ลิงก์</TabsTrigger>
-          </TabsList>
           <TabsContent value="live">
             <div className="control-monitor-grid">
               <section className="control-card">
@@ -762,16 +768,26 @@ export function ControlRoom({ roomId }: { roomId: string }) {
                       <span
                         className={`control-mic-source-pill is-${dockAudio.sourceKind}${dockMuted ? " is-muted" : ""}`}
                       >
-                        {dockMuted ? <MicOff size={13} /> : <Mic size={13} />}
+                        {dockMuted ? (
+                          <MicOff size={13} />
+                        ) : dockAudio.sourceKind === "tauri" ? (
+                          <Laptop size={13} />
+                        ) : (
+                          <Mic size={13} />
+                        )}
                         {micKindLabel(dockAudio.sourceKind)}
                         {dockAudio.sourceKind !== "local" ? ` · ${dockAudio.sourceName}` : ""}
                       </span>
                       <span className="control-muted text-xs">
-                        {dockAudio.status === "live"
-                          ? dockMuted
-                            ? "กำลังเชื่อมต่อ (ปิดไมค์ชั่วคราว)"
-                            : "กำลังรับเสียงแปลสด"
-                          : "ยังไม่เริ่มแปล — เลือกแหล่งเสียงและกดเริ่มได้ที่แท็บ แปลสด"}
+                        {dockAudio.sourceKind === "tauri"
+                          ? "กำลังรับเสียงจาก Live Relay App บน Desktop (ไม่ใช่ไมค์ของ Chrome)"
+                          : dockAudio.tauriConnected
+                            ? `พบ Live Relay App (${dockAudio.tauriName}) เชื่อมต่ออยู่ — ไปเลือกใช้ได้ที่แท็บ แปลสด`
+                            : dockAudio.status === "live"
+                              ? dockMuted
+                                ? "กำลังเชื่อมต่อ (ปิดไมค์ชั่วคราว)"
+                                : "กำลังรับเสียงจากไมค์ Chrome"
+                              : "ยังไม่เริ่มแปล — เลือกแหล่งเสียงและกดเริ่มได้ที่แท็บ แปลสด"}
                       </span>
                     </div>
                   </div>
@@ -1541,210 +1557,215 @@ export function ControlRoom({ roomId }: { roomId: string }) {
               }}
             />
           </TabsContent>
-        </Tabs>
-        <footer className={`control-show-dock${dockExpanded ? " is-expanded" : " is-collapsed"}`}>
-          <div className="control-dock-header">
-            <div className="control-dock-title">
-              <strong>คำสั่ง LIVE ทันที</strong>
-              <div className="control-dock-tabs" role="tablist" aria-label="หมวดคำสั่ง LIVE ด่วน">
-                {(
-                  [
-                    ["live", "Live"],
-                    ["deck", "Deck"],
-                    ["kv", "KV"],
-                    ["transition", "Transition"],
-                  ] as const
-                ).map(([id, label]) => (
-                  <button
-                    key={id}
-                    type="button"
-                    role="tab"
-                    aria-selected={dockExpanded && dockTab === id}
-                    className={`control-dock-tab${dockExpanded && dockTab === id ? " is-active" : ""}`}
-                    onClick={() => {
-                      if (dockExpanded && dockTab === id) {
-                        setDockExpanded(false);
-                      } else {
-                        setDockTab(id);
-                        setDockExpanded(true);
-                      }
-                    }}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div className="control-dock-quick">
-              <button
-                type="button"
-                className={`control-dock-chip${!program.hold && !program.blackout ? " is-live" : ""}`}
-                onClick={() => onCommand({ type: "live" })}
-              >
-                LIVE <kbd>0</kbd>
-              </button>
-              <button
-                type="button"
-                className={`control-dock-chip${program.captions?.visible ? " is-on" : ""}`}
-                onClick={() => onCommand({ type: "toggle-captions" })}
-              >
-                ซับ <kbd>S</kbd>
-              </button>
-              <button
-                type="button"
-                className={`control-dock-chip${program.blackout ? " is-on" : ""}`}
-                onClick={() => onCommand({ type: "blackout" })}
-              >
-                จอดำ <kbd>K</kbd>
-              </button>
-              <button
-                type="button"
-                className="control-dock-toggle"
-                aria-expanded={dockExpanded}
-                onClick={() => setDockExpanded((v) => !v)}
-              >
-                {dockExpanded ? (
+          <footer className={`control-show-dock${dockExpanded ? " is-expanded" : " is-collapsed"}`}>
+            {dockExpanded && (
+              <div className="control-dock-body">
+                <div className="control-dock-subhead">
+                  <strong>คำสั่ง LIVE ทันที</strong>
+                  <div className="control-dock-tabs" role="group" aria-label="หมวดคำสั่ง LIVE ด่วน">
+                    {(
+                      [
+                        ["live", "Live Pad"],
+                        ["deck", "Decks"],
+                        ["kv", "KV"],
+                        ["transition", "Transition"],
+                      ] as const
+                    ).map(([id, label]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        aria-pressed={dockTab === id}
+                        className={`control-dock-tab${dockTab === id ? " is-active" : ""}`}
+                        onClick={() => setDockTab(id)}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {dockTab === "live" && (
                   <>
-                    <ChevronDown size={15} /> ย่อแถบ
-                  </>
-                ) : (
-                  <>
-                    <ChevronUp size={15} /> ขยายแถบ
+                    <p className="control-dock-hint">
+                      0 กลับ LIVE · 1–3 พักจอ · 4–8 Layout · P H C D E G J = Deck 1–7 · S ซับ · K จอดำ · F เต็มจอ
+                    </p>
+                    <ShowToolbar layout={program} execute={onCommand} />
                   </>
                 )}
-              </button>
-            </div>
-          </div>
 
-          {dockExpanded && (
-            <div className="control-dock-body">
-              {dockTab === "live" && (
-                <>
-                  <p className="control-dock-hint">
-                    0 กลับ LIVE · 1–3 พักจอ · 4–8 Layout · P H C D E G J = Deck 1–7 · S ซับ · K จอดำ · F เต็มจอ
-                  </p>
-                  <ShowToolbar layout={program} execute={onCommand} />
-                </>
-              )}
-
-              {dockTab === "deck" && (
-                <div className="control-dock-deck-grid">
-                  {SOURCES.map((s) => {
-                    const online = !!streams[s.id];
-                    const visible = program.layers[s.id].visible;
-                    return (
-                      <button
-                        key={s.id}
-                        type="button"
-                        className={`control-dock-deck-btn${visible ? " is-active" : ""}`}
-                        onClick={() =>
-                          commit((current) => ({
-                            ...current,
-                            layers: {
-                              ...current.layers,
-                              [s.id]: { ...current.layers[s.id], visible: !visible },
-                            },
-                          }))
-                        }
-                      >
-                        <span className="control-dock-deck-top">
-                          <span className={`control-source-dot${online ? " is-online" : ""}`} />
-                          <strong>{deckLabel(s.id)}</strong>
-                          <small>{online ? "Online" : "Offline"}</small>
-                        </span>
-                        <span className="control-dock-deck-sub">
-                          {sourceTitle(s.id, draft.layers[s.id].name)} · {visible ? "บน LIVE" : "ซ่อน"}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-
-              {dockTab === "kv" && (
-                <div className="control-dock-kv-grid">
-                  {program.hold && (
-                    <button
-                      type="button"
-                      className="control-dock-kv-btn is-clear"
-                      onClick={clearKvLive}
-                    >
-                      <strong>กลับไปภาพสด</strong>
-                      <small>ปิดภาพพักจอ / KV ปัจจุบัน</small>
-                    </button>
-                  )}
-                  {sortKvItems(kvItems).map((item) => {
-                    const variant = activeKvVariant(item);
-                    const isLive =
-                      program.hold?.kvId === item.id ||
-                      (!program.hold?.kvId && program.hold?.id === item.builtInHoldId);
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        className={`control-dock-kv-btn${isLive ? " is-active" : ""}`}
-                        onClick={() => (isLive ? clearKvLive() : fireKvLive(item, variant))}
-                      >
-                        <div className="control-dock-kv-thumb">
-                          {variant ? (
-                            <img src={variant.url} alt={item.title} />
-                          ) : (
-                            <span>{item.title}</span>
-                          )}
-                        </div>
-                        <div className="control-dock-kv-info">
-                          <strong>
-                            {item.pinned ? "📌 " : ""}
-                            {item.title}
-                          </strong>
-                          <small>
-                            {variant ? resolutionBadge(variant) : item.note || "สไลด์ข้อความ"}
-                          </small>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-
-              {dockTab === "transition" && (
-                <div className="control-dock-tr-wrap">
-                  <div className="control-dock-tr-grid">
-                    {TRANSITIONS.map((t) => {
-                      const activeTr = (draft.transition ?? "fade") === t.id;
+                {dockTab === "deck" && (
+                  <div className="control-dock-deck-grid">
+                    {SOURCES.map((s) => {
+                      const online = !!streams[s.id];
+                      const visible = program.layers[s.id].visible;
                       return (
                         <button
-                          key={t.id}
+                          key={s.id}
                           type="button"
-                          className={`control-dock-tr-btn${activeTr ? " is-active" : ""}`}
-                          onClick={() => {
-                            setDraft((current) => ({ ...current, transition: t.id }));
-                            commit((current) => ({ ...current, transition: t.id }));
-                            try {
-                              localStorage.setItem(
-                                transitionKey(roomId),
-                                JSON.stringify({
-                                  transition: t.id,
-                                  transitionMs: draft.transitionMs ?? 450,
-                                }),
-                              );
-                            } catch {
-                              /* optional */
-                            }
-                            setNotice(`เปลี่ยนเอฟเฟกต์เป็น ${t.name} (${t.label}) แล้ว`);
-                          }}
+                          className={`control-dock-deck-btn${visible ? " is-active" : ""}`}
+                          onClick={() =>
+                            commit((current) => ({
+                              ...current,
+                              layers: {
+                                ...current.layers,
+                                [s.id]: { ...current.layers[s.id], visible: !visible },
+                              },
+                            }))
+                          }
                         >
-                          <strong>{t.name}</strong>
-                          <small>{t.label}</small>
+                          <span className="control-dock-deck-top">
+                            <span className={`control-source-dot${online ? " is-online" : ""}`} />
+                            <strong>{deckLabel(s.id)}</strong>
+                            <small>{online ? "Online" : "Offline"}</small>
+                          </span>
+                          <span className="control-dock-deck-sub">
+                            {sourceTitle(s.id, draft.layers[s.id].name)} · {visible ? "บน LIVE" : "ซ่อน"}
+                          </span>
                         </button>
                       );
                     })}
                   </div>
-                </div>
-              )}
+                )}
+
+                {dockTab === "kv" && (
+                  <div className="control-dock-kv-grid">
+                    {program.hold && (
+                      <button
+                        type="button"
+                        className="control-dock-kv-btn is-clear"
+                        onClick={clearKvLive}
+                      >
+                        <strong>กลับไปภาพสด</strong>
+                        <small>ปิดภาพพักจอ / KV ปัจจุบัน</small>
+                      </button>
+                    )}
+                    {sortKvItems(kvItems).map((item) => {
+                      const variant = activeKvVariant(item);
+                      const isLive =
+                        program.hold?.kvId === item.id ||
+                        (!program.hold?.kvId && program.hold?.id === item.builtInHoldId);
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          className={`control-dock-kv-btn${isLive ? " is-active" : ""}`}
+                          onClick={() => (isLive ? clearKvLive() : fireKvLive(item, variant))}
+                        >
+                          <div className="control-dock-kv-thumb">
+                            {variant ? (
+                              <img src={variant.url} alt={item.title} />
+                            ) : (
+                              <span>{item.title}</span>
+                            )}
+                          </div>
+                          <div className="control-dock-kv-info">
+                            <strong>
+                              {item.pinned ? "📌 " : ""}
+                              {item.title}
+                            </strong>
+                            <small>
+                              {variant ? resolutionBadge(variant) : item.note || "สไลด์ข้อความ"}
+                            </small>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {dockTab === "transition" && (
+                  <div className="control-dock-tr-wrap">
+                    <div className="control-dock-tr-grid">
+                      {TRANSITIONS.map((t) => {
+                        const activeTr = (draft.transition ?? "fade") === t.id;
+                        return (
+                          <button
+                            key={t.id}
+                            type="button"
+                            className={`control-dock-tr-btn${activeTr ? " is-active" : ""}`}
+                            onClick={() => {
+                              setDraft((current) => ({ ...current, transition: t.id }));
+                              commit((current) => ({ ...current, transition: t.id }));
+                              try {
+                                localStorage.setItem(
+                                  transitionKey(roomId),
+                                  JSON.stringify({
+                                    transition: t.id,
+                                    transitionMs: draft.transitionMs ?? 450,
+                                  }),
+                                );
+                              } catch {
+                                /* optional */
+                              }
+                              setNotice(`เปลี่ยนเอฟเฟกต์เป็น ${t.name} (${t.label}) แล้ว`);
+                            }}
+                          >
+                            <strong>{t.name}</strong>
+                            <small>{t.label}</small>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div className="control-dock-header">
+              <TabsList className="control-dock-nav" aria-label="งานควบคุมเวที">
+                <TabsTrigger value="live">Live</TabsTrigger>
+                <TabsTrigger value="sources">Decks</TabsTrigger>
+                <TabsTrigger value="hold">KV</TabsTrigger>
+                <TabsTrigger value="transition">Transition</TabsTrigger>
+                <TabsTrigger value="sound">Sound</TabsTrigger>
+                <TabsTrigger value="translate">แปลสด</TabsTrigger>
+                <TabsTrigger value="stage">จัดเวที</TabsTrigger>
+                <TabsTrigger value="templates">เทมเพลต</TabsTrigger>
+                <TabsTrigger value="links">ลิงก์</TabsTrigger>
+              </TabsList>
+
+              <div className="control-dock-quick">
+                <button
+                  type="button"
+                  className={`control-dock-chip${!program.hold && !program.blackout ? " is-live" : ""}`}
+                  onClick={() => onCommand({ type: "live" })}
+                >
+                  LIVE <kbd>0</kbd>
+                </button>
+                <button
+                  type="button"
+                  className={`control-dock-chip${program.captions?.visible ? " is-on" : ""}`}
+                  onClick={() => onCommand({ type: "toggle-captions" })}
+                >
+                  ซับ <kbd>S</kbd>
+                </button>
+                <button
+                  type="button"
+                  className={`control-dock-chip${program.blackout ? " is-on" : ""}`}
+                  onClick={() => onCommand({ type: "blackout" })}
+                >
+                  จอดำ <kbd>K</kbd>
+                </button>
+                <button
+                  type="button"
+                  className="control-dock-toggle"
+                  aria-expanded={dockExpanded}
+                  onClick={() => setDockExpanded((v) => !v)}
+                >
+                  {dockExpanded ? (
+                    <>
+                      <ChevronDown size={15} /> ย่อคำสั่ง
+                    </>
+                  ) : (
+                    <>
+                      <ChevronUp size={15} /> คำสั่งด่วน
+                    </>
+                  )}
+                </button>
+              </div>
             </div>
-          )}
-        </footer>
+          </footer>
+        </Tabs>
       </div>
     </main>
   );

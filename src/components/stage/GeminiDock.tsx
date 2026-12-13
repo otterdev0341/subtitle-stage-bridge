@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeftRight, Mic, MicOff, Volume2, VolumeX } from "lucide-react";
+import { ArrowLeftRight, Laptop, Mic, MicOff, Volume2, VolumeX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useServerFn } from "@tanstack/react-start";
 import { createGeminiLiveToken } from "@/lib/gemini-live.functions";
@@ -61,6 +61,8 @@ export type DockAudioState = {
   sourceKind: RemoteMicKind | "local";
   sourceName: string;
   muted: boolean;
+  tauriConnected: boolean;
+  tauriName?: string | undefined;
 };
 
 /**
@@ -147,8 +149,9 @@ export function GeminiDock({
   const mutedRef = useRef(muted);
   mutedRef.current = muted;
   const remoteMic = remote.mics.find((m) => m.id === micSource) ?? null;
+  const tauriMic = remote.mics.find((m) => m.kind === "tauri" && !!m.stream) ?? null;
   const activeSourceKind: RemoteMicKind | "local" = remoteMic ? remoteMic.kind : "local";
-  const activeSourceName = remoteMic ? remoteMic.name : "ไมค์เครื่องนี้";
+  const activeSourceName = remoteMic ? remoteMic.name : "ไมค์จาก Chrome (เครื่องนี้)";
   const onAudioStateRef = useRef(onAudioState);
   onAudioStateRef.current = onAudioState;
   useEffect(() => {
@@ -157,8 +160,10 @@ export function GeminiDock({
       sourceKind: activeSourceKind,
       sourceName: activeSourceName,
       muted,
+      tauriConnected: !!tauriMic,
+      tauriName: tauriMic?.name,
     });
-  }, [status, activeSourceKind, activeSourceName, muted]);
+  }, [status, activeSourceKind, activeSourceName, muted, tauriMic]);
   const buf = useRef({ src: "", out: "", last: 0 });
   const publishRef = useRef(onPublish);
   publishRef.current = onPublish;
@@ -546,7 +551,7 @@ export function GeminiDock({
               value={remoteMic || micSource === "local" ? micSource : "local"}
               onChange={(e) => setMicSource(e.target.value)}
             >
-              <option value="local">ไมค์เครื่องนี้</option>
+              <option value="local">ไมค์จาก Chrome (เครื่องนี้)</option>
               {remote.mics.map((m) => (
                 <option key={m.id} value={m.id} disabled={!m.stream}>
                   [{micKindLabel(m.kind)}] {m.name}
@@ -555,6 +560,30 @@ export function GeminiDock({
               ))}
             </select>
           </label>
+          {activeSourceKind === "tauri" ? (
+            <div className="control-tauri-banner is-active" role="status">
+              <Laptop size={15} />
+              <span>
+                <strong>รับเสียงจาก Live Relay App (Desktop)</strong> · {activeSourceName} —{" "}
+                <em>ไม่ได้ใช้ไมค์ของ Chrome (สลับแท็บหรือพับหน้าต่างได้ไม่หลุด)</em>
+              </span>
+            </div>
+          ) : tauriMic && !live ? (
+            <div className="control-tauri-banner" role="status">
+              <Laptop size={15} />
+              <span>
+                ตรวจพบ <strong>Live Relay App (Desktop)</strong> ({tauriMic.name}) เชื่อมต่อเข้ามาแล้ว
+              </span>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => setMicSource(tauriMic.id)}
+              >
+                ใช้เสียงจาก Desktop App
+              </Button>
+            </div>
+          ) : null}
           <MicInvite roomId={roomId} connected={remote.mics.length} />
         </div>
       )}

@@ -44,15 +44,15 @@ export function inferMicKind(name: string, explicit?: RemoteMicKind): RemoteMicK
 export function micKindLabel(kind: RemoteMicKind | "local"): string {
   switch (kind) {
     case "local":
-      return "ไมค์เครื่องนี้";
+      return "ไมค์จาก Chrome (เครื่องนี้)";
     case "tauri":
-      return "ผ่าน Tauri App";
+      return "Live Relay App (Desktop)";
     case "presenter":
-      return "Share Presenter";
+      return "Share Presenter (Chrome)";
     case "mobile":
       return "ไมค์มือถือ";
     default:
-      return "ไมค์ระยะไกล";
+      return "ไมค์จากเบราว์เซอร์อื่น";
   }
 }
 

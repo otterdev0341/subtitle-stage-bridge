@@ -2695,11 +2695,59 @@ body:has(.present-mode) {
 }
 
 .control-dock-body {
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px solid rgb(255 255 255 / 12%);
+  margin-bottom: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgb(255 255 255 / 12%);
   max-height: 36vh;
   overflow-y: auto;
+}
+
+.control-dock-subhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.control-dock-subhead strong {
+  font-size: 12.5px;
+  color: #f3faf5;
+}
+
+.control-dock-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  height: auto !important;
+  padding: 4px !important;
+  border-radius: 999px !important;
+  background: rgb(255 255 255 / 8%) !important;
+  border: 1px solid rgb(255 255 255 / 12%);
+}
+
+.control-dock-nav [role="tab"] {
+  padding: 5px 12px !important;
+  border-radius: 999px !important;
+  color: rgb(232 245 237 / 84%) !important;
+  font-size: 12.5px !important;
+  font-weight: 650 !important;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  transition: all 140ms ease;
+}
+
+.control-dock-nav [role="tab"]:hover {
+  color: #ffffff !important;
+  background: rgb(255 255 255 / 12%) !important;
+}
+
+.control-dock-nav [role="tab"][data-state="active"] {
+  background: linear-gradient(135deg, #6dd196, #f6cbd4) !important;
+  color: #0e241b !important;
+  font-weight: 750 !important;
 }
 
 .control-dock-hint {
@@ -2880,4 +2928,23 @@ body:has(.present-mode) {
   border: 1px solid rgb(27 116 77 / 15%);
   font-size: 11.5px;
   word-break: break-all;
+}
+
+.control-tauri-banner {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  margin-top: 8px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgb(225 248 235 / 92%), rgb(253 237 242 / 90%));
+  border: 1px solid rgb(27 116 77 / 28%);
+  color: #124830;
+  font-size: 12.5px;
+}
+
+.control-tauri-banner.is-active {
+  border-color: #1d7a52;
+  box-shadow: 0 0 0 2px rgb(29 122 82 / 14%);
 }
