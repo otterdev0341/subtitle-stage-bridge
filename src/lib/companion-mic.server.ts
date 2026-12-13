@@ -33,8 +33,19 @@ function json(request: Request, status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status, headers: corsHeaders(request) });
 }
 
-function pinSecret(): string | null {
-  return process.env["ROOM_PIN_SECRET"] || process.env["SUPABASE_SERVICE_ROLE_KEY"] || null;
+function readEnv(env: Record<string, unknown> | undefined, key: string): string {
+  const fromWorker = env?.[key];
+  if (typeof fromWorker === "string" && fromWorker) return fromWorker;
+  if (typeof process !== "undefined" && process.env?.[key]) return process.env[key]!;
+  return "";
+}
+
+function pinSecret(env?: Record<string, unknown>): string | null {
+  return (
+    readEnv(env, "ROOM_PIN_SECRET") ||
+    readEnv(env, "SUPABASE_SERVICE_ROLE_KEY") ||
+    null
+  );
 }
 
 /**
@@ -42,7 +53,10 @@ function pinSecret(): string | null {
  * Reuses the exact room PIN + rate-limit rules from room-guest.functions.ts and returns
  * the Supabase Realtime signaling channel details needed to join `useMicListener` as a remote mic.
  */
-export async function handleCompanionMicSession(request: Request): Promise<Response> {
+export async function handleCompanionMicSession(
+  request: Request,
+  workerEnv?: unknown,
+): Promise<Response> {
   if (request.method === "OPTIONS") {
     return new Response(null, { status: 204, headers: corsHeaders(request) });
   }
@@ -70,10 +84,24 @@ export async function handleCompanionMicSession(request: Request): Promise<Respo
     });
   }
 
-  const secretKey = pinSecret();
-  const supabaseUrl = process.env["VITE_SUPABASE_URL"] ?? "";
-  const supabaseAnonKey = process.env["VITE_SUPABASE_PUBLISHABLE_KEY"] ?? "";
+  const env =
+    workerEnv && typeof workerEnv === "object" ? (workerEnv as Record<string, unknown>) : undefined;
+  const secretKey = pinSecret(env);
+  const supabaseUrl =
+    (import.meta.env?.["VITE_SUPABASE_URL"] as string | undefined) ||
+    readEnv(env, "VITE_SUPABASE_URL") ||
+    readEnv(env, "SUPABASE_URL");
+  const supabaseAnonKey =
+    (import.meta.env?.["VITE_SUPABASE_PUBLISHABLE_KEY"] as string | undefined) ||
+    readEnv(env, "VITE_SUPABASE_PUBLISHABLE_KEY") ||
+    readEnv(env, "SUPABASE_PUBLISHABLE_KEY") ||
+    readEnv(env, "SUPABASE_ANON_KEY");
   if (!secretKey || !supabaseUrl || !supabaseAnonKey) {
+    console.error("companion mic-session missing env", {
+      hasSecret: !!secretKey,
+      hasUrl: !!supabaseUrl,
+      hasKey: !!supabaseAnonKey,
+    });
     return json(request, 500, {
       ok: false,
       code: "SERVER_MISCONFIGURED",

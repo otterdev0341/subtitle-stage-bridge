@@ -53,7 +53,7 @@ export default {
       const url = new URL(request.url);
       if (url.pathname === "/api/companion/mic-session") {
         const { handleCompanionMicSession } = await import("./lib/companion-mic.server");
-        return await handleCompanionMicSession(request);
+        return await handleCompanionMicSession(request, env);
       }
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
