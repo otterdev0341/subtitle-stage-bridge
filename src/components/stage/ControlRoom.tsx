@@ -1917,6 +1917,7 @@ export function ControlRoom({
                       dockAudio.status === "live" ||
                       dockAudio.status === "connecting" ||
                       dockAudio.status === "reconnecting";
+                    const captionVisible = !!program.captions?.visible;
                     return (
                       <div className="control-dock-hover-translate">
                         <div className="control-dock-hover-translate-info">
@@ -1959,6 +1960,23 @@ export function ControlRoom({
                             onClick={() => geminiControlRef.current?.stop()}
                           >
                             <Square size={13} fill="currentColor" /> Stop
+                          </button>
+                          <button
+                            type="button"
+                            aria-pressed={captionVisible}
+                            className={`control-dock-play-btn is-caption${captionVisible ? " is-shown" : ""}`}
+                            onClick={() => onCommand("captions")}
+                            title={captionVisible ? "ซับกำลังแสดง — กดเพื่อซ่อน (S)" : "ซับซ่อนอยู่ — กดเพื่อแสดง (S)"}
+                          >
+                            {captionVisible ? (
+                              <>
+                                <Captions size={14} /> Show
+                              </>
+                            ) : (
+                              <>
+                                <CaptionsOff size={14} /> Hide
+                              </>
+                            )}
                           </button>
                           <button
                             type="button"

@@ -2948,7 +2948,7 @@ body:has(.present-mode) {
 }
 
 .control-dock-hover-panel.is-compact {
-  width: min(580px, calc(100vw - 32px));
+  width: min(700px, calc(100vw - 32px));
 }
 
 .control-dock-hover-panel::after {
@@ -3264,6 +3264,23 @@ body:has(.present-mode) {
 .control-dock-play-btn.is-stop:hover:not(:disabled) {
   transform: translateY(-1px);
   background: rgb(235 90 124 / 40%);
+}
+
+.control-dock-play-btn.is-caption {
+  background: rgb(255 255 255 / 12%);
+  border-color: rgb(255 255 255 / 24%);
+  color: rgb(232 245 237 / 86%);
+}
+
+.control-dock-play-btn.is-caption:hover {
+  transform: translateY(-1px);
+  background: rgb(255 255 255 / 20%);
+}
+
+.control-dock-play-btn.is-caption.is-shown {
+  background: linear-gradient(135deg, rgb(246 203 212 / 92%), rgb(253 231 236 / 92%));
+  border-color: transparent;
+  color: #5b182e;
 }
 
 .control-dock-play-btn:disabled {
