@@ -31,7 +31,7 @@ import { useStageHistory } from "@/hooks/use-stage-history";
 import { useShowKeyboard } from "@/hooks/use-show-keyboard";
 import { useBroadcastSession } from "@/lib/use-broadcast-session";
 import { defaultCaption, publishCaption, type CaptionTrack } from "@/lib/captions";
-import { sceneIsDirty, takeScene } from "@/lib/program-state";
+import { sceneIsDirty, showOnlyDeck, takeScene } from "@/lib/program-state";
 import { reduceShowCommand, type ShowCommand } from "@/lib/show-controls";
 import {
   SOURCES,
@@ -404,17 +404,8 @@ export function ControlRoom({
     setNotice("กลับไปแสดงภาพสดบน Program แล้ว");
   };
   const showDeckLive = (id: SourceId) => {
-    commit((current) => ({
-      ...current,
-      hold: null,
-      blackout: false,
-      deckStandby: { ...current.deckStandby, [id]: false },
-      layers: {
-        ...current.layers,
-        [id]: { ...current.layers[id], visible: true },
-      },
-    }));
-    setNotice(`ส่ง ${sourceTitle(id, draft.layers[id].name)} ขึ้นจอ LIVE แล้ว`);
+    commit((current) => showOnlyDeck(current, id));
+    setNotice(`สลับเป็น ${sourceTitle(id, draft.layers[id].name)} บนจอ LIVE แล้ว`);
   };
   const hideDeckLive = (id: SourceId) => {
     commit((current) => ({

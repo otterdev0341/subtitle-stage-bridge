@@ -29,7 +29,15 @@ export const Route = createFileRoute("/join/$roomId")({
     view: parseRoomView(search),
   }),
   head: () => ({
-    meta: [{ title: "เข้าห้อง — Live Relay" }, { name: "robots", content: "noindex" }],
+    meta: [
+      { title: "เข้าห้อง — Live Relay" },
+      { name: "description", content: "เข้าห้องถ่ายทอดสดเพื่อส่งภาพหรือเปิดจอ Presenter" },
+      { property: "og:title", content: "เข้าห้อง — Live Relay" },
+      { property: "og:description", content: "เข้าห้องถ่ายทอดสดเพื่อส่งภาพหรือเปิดจอ Presenter" },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+      { name: "robots", content: "noindex" },
+    ],
   }),
   component: JoinRoom,
 });

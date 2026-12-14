@@ -6,7 +6,7 @@ import {
   applyTemplate,
   BUILT_IN_TEMPLATES,
 } from "@/lib/stage-layout";
-import { sceneIsDirty, takeScene } from "@/lib/program-state";
+import { sceneIsDirty, showOnlyDeck, takeScene } from "@/lib/program-state";
 import { captionIsVisible, defaultCaption, publishCaption } from "@/lib/captions";
 import { CaptionOverlay } from "@/components/stage/CaptionOverlay";
 import { StageCanvas } from "@/components/stage/StageCanvas";
@@ -37,6 +37,28 @@ describe("Preview and Program", () => {
     expect(sceneIsDirty(taken, draft)).toBe(false);
     draft.layers.presentation.x = 40;
     expect(taken.layers.presentation.x).toBe(20);
+  });
+  it("switches LIVE to the selected deck only without changing its saved geometry", () => {
+    const original = {
+      ...defaultLayout(),
+      hold: { id: "wait" as const, target: "stage" as const },
+      blackout: true,
+      deckStandby: { translation: true },
+      captions: publishCaption(defaultCaption(), "ต้นฉบับ", "Keep captions"),
+    };
+    original.layers["source-c"].visible = true;
+    const next = showOnlyDeck(original, "translation");
+    expect(next.layers.presentation.visible).toBe(false);
+    expect(next.layers.translation.visible).toBe(true);
+    expect(next.layers["source-c"].visible).toBe(false);
+    expect(next.layers.translation).toEqual({
+      ...original.layers.translation,
+      visible: true,
+    });
+    expect(next.hold).toBeNull();
+    expect(next.blackout).toBe(false);
+    expect(next.deckStandby?.translation).toBe(false);
+    expect(next.captions).toBe(original.captions);
   });
   it("selection never makes a pending scene and old layouts migrate with the extra decks hidden", () => {
     const original = defaultLayout();

@@ -10,7 +10,15 @@ export const Route = createFileRoute("/_authenticated/org-join")({
     token: typeof search["token"] === "string" ? search["token"] : "",
   }),
   head: () => ({
-    meta: [{ title: "เข้าร่วมองค์กร — Live Relay" }, { name: "robots", content: "noindex" }],
+    meta: [
+      { title: "เข้าร่วมองค์กร — Live Relay" },
+      { name: "description", content: "ยอมรับคำเชิญเพื่อเข้าร่วมองค์กรบน Live Relay" },
+      { property: "og:title", content: "เข้าร่วมองค์กร — Live Relay" },
+      { property: "og:description", content: "ยอมรับคำเชิญเพื่อเข้าร่วมองค์กรบน Live Relay" },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+      { name: "robots", content: "noindex" },
+    ],
   }),
   component: AcceptInvite,
 });

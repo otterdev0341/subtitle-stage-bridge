@@ -1,4 +1,21 @@
+import type { SourceId } from "./sources";
 import type { StageLayout } from "./stage-layout";
+
+/** Switch Program to one deck only, keeping its saved geometry and all non-composition state. */
+export function showOnlyDeck(program: StageLayout, deck: SourceId): StageLayout {
+  return {
+    ...program,
+    hold: null,
+    blackout: false,
+    deckStandby: { ...program.deckStandby, [deck]: false },
+    layers: Object.fromEntries(
+      Object.entries(program.layers).map(([id, layer]) => [
+        id,
+        { ...layer, visible: id === deck },
+      ]),
+    ) as StageLayout["layers"],
+  };
+}
 
 /** Commit composition, never overwrite live transport, caption or emergency controls. */
 export function takeScene(program: StageLayout, draft: StageLayout): StageLayout {
