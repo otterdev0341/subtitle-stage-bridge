@@ -7,6 +7,8 @@ import {
   ChevronUp,
   Copy,
   ExternalLink,
+  Eye,
+  EyeOff,
   Laptop,
   Link2,
   Mic,
@@ -87,7 +89,6 @@ import { AccountMenu } from "@/components/AccountMenu";
 import { transitionKey, useRoomSync } from "@/lib/account-sync";
 import { useRoomWallet } from "@/hooks/use-room-wallet";
 import { WalletBadge } from "@/components/present/WalletBadge";
-import { ShowToolbar } from "./ShowToolbar";
 import { KvLibraryPanel } from "./KvLibraryPanel";
 import { TransitionPanel } from "./TransitionPanel";
 import { MicInvite } from "@/components/station/MicInvite";
@@ -122,12 +123,14 @@ export function ControlRoom({
   const [restored, setRestored] = useState(false);
   const [tab, setTab] = useState("live");
   const [inviteOpen, setInviteOpen] = useState(false);
+  const [showMiniLive, setShowMiniLive] = useState(true);
   const [miniLiveOpen, setMiniLiveOpen] = useState(true);
-  const [dockExpanded, setDockExpanded] = useState(false);
-  const [hoverDockPanel, setHoverDockPanel] = useState<"decks" | "kv" | "translate" | null>(null);
+  const [hoverDockPanel, setHoverDockPanel] = useState<
+    "live" | "decks" | "kv" | "translate" | null
+  >(null);
   const geminiControlRef = useRef<{ start: () => void; stop: () => void } | null>(null);
   const hoverCloseTimer = useRef<number | null>(null);
-  const openHoverPanel = useCallback((panel: "decks" | "kv" | "translate") => {
+  const openHoverPanel = useCallback((panel: "live" | "decks" | "kv" | "translate") => {
     if (hoverCloseTimer.current) {
       window.clearTimeout(hoverCloseTimer.current);
       hoverCloseTimer.current = null;
@@ -162,11 +165,9 @@ export function ControlRoom({
   );
   const switchTab = useCallback((next: string) => {
     setTab(next);
-    setDockExpanded(false);
     closeHoverPanelNow();
     window.scrollTo({ top: 0, behavior: "smooth" });
   }, [closeHoverPanelNow]);
-  const [dockTab, setDockTab] = useState<"live" | "deck" | "kv" | "transition">("live");
   const [mode, setMode] = useState<StageEditMode>("mask");
   const [autoLive, setAutoLive] = useState(false);
   const [dockMuted, setDockMuted] = useState(false);
@@ -1715,203 +1716,80 @@ export function ControlRoom({
               }}
             />
           </TabsContent>
-          <footer className={`control-show-dock${dockExpanded ? " is-expanded" : " is-collapsed"}`}>
-            {dockExpanded && (
-              <div className="control-dock-body">
-                <div className="control-dock-subhead">
-                  <strong>คำสั่ง LIVE ทันที</strong>
-                  <div className="control-dock-tabs" role="group" aria-label="หมวดคำสั่ง LIVE ด่วน">
-                    {(
-                      [
-                        ["live", "Live Pad"],
-                        ["deck", "Decks"],
-                        ["kv", "KV"],
-                        ["transition", "Transition"],
-                      ] as const
-                    ).map(([id, label]) => (
-                      <button
-                        key={id}
-                        type="button"
-                        aria-pressed={dockTab === id}
-                        className={`control-dock-tab${dockTab === id ? " is-active" : ""}`}
-                        onClick={() => setDockTab(id)}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {dockTab === "live" && (
-                  <>
-                    <p className="control-dock-hint">
-                      0 กลับ LIVE · 1–3 พักจอ · 4–8 Layout · P H C D E G J = Deck 1–7 · S ซับ · K จอดำ · F เต็มจอ
-                    </p>
-                    <ShowToolbar layout={program} execute={onCommand} />
-                  </>
-                )}
-
-                {dockTab === "deck" && (
-                  <div className="control-dock-deck-grid">
-                    {SOURCES.map((s) => {
-                      const online = !!streams[s.id];
-                      const hasSignal = hasDeckSignal(s.id);
-                      const liveNow = isDeckLiveNow(s.id);
-                      return (
-                        <button
-                          key={s.id}
-                          type="button"
-                          disabled={!hasSignal && !liveNow}
-                          className={`control-dock-deck-btn${liveNow ? " is-active" : ""}`}
-                          onClick={() => (liveNow ? hideDeckLive(s.id) : showDeckLive(s.id))}
-                        >
-                          <span className="control-dock-deck-top">
-                            <span className={`control-source-dot${online ? " is-online" : ""}`} />
-                            <strong>{deckLabel(s.id)}</strong>
-                            <small>{online ? "Online" : "Offline"}</small>
-                          </span>
-                          <span className="control-dock-deck-sub">
-                            {sourceTitle(s.id, draft.layers[s.id].name)} ·{" "}
-                            {liveNow ? "● กำลัง LIVE" : hasSignal ? "กดเพื่อส่งขึ้น LIVE" : "รอสัญญาณภาพ"}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-
-                {dockTab === "kv" && (
-                  <div className="control-dock-kv-grid">
-                    {program.hold && (
-                      <button
-                        type="button"
-                        className="control-dock-kv-btn is-clear"
-                        onClick={clearKvLive}
-                      >
-                        <strong>กลับไปภาพสด</strong>
-                        <small>ปิดภาพพักจอ / KV ปัจจุบัน</small>
-                      </button>
-                    )}
-                    {sortKvItems(kvItems).map((item) => {
-                      const variant = activeKvVariant(item);
-                      const isLive =
-                        program.hold?.kvId === item.id ||
-                        (!program.hold?.kvId && program.hold?.id === item.builtInHoldId);
-                      return (
-                        <button
-                          key={item.id}
-                          type="button"
-                          className={`control-dock-kv-btn${isLive ? " is-active" : ""}`}
-                          onClick={() => (isLive ? clearKvLive() : fireKvLive(item, variant))}
-                        >
-                          <div className="control-dock-kv-thumb">
-                            {variant ? (
-                              <img src={variant.url} alt={item.title} />
-                            ) : (
-                              <span>{item.title}</span>
-                            )}
-                          </div>
-                          <div className="control-dock-kv-info">
-                            <strong>
-                              {item.pinned ? "📌 " : ""}
-                              {item.title}
-                            </strong>
-                            <small>
-                              {variant ? resolutionBadge(variant) : item.note || "สไลด์ข้อความ"}
-                            </small>
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-
-                {dockTab === "transition" && (
-                  <div className="control-dock-tr-wrap">
-                    <div className="control-dock-speed-row" role="group" aria-label="ความเร็วเอฟเฟกต์เปลี่ยนสไลด์">
-                      <span>ความเร็ว ({draft.transitionMs ?? 450}ms):</span>
-                      {[
-                        { ms: 200, label: "เร็วมาก (200ms)" },
-                        { ms: 300, label: "เร็ว (300ms)" },
-                        { ms: 450, label: "มาตรฐาน (450ms)" },
-                        { ms: 700, label: "นุ่มนวล (700ms)" },
-                        { ms: 1000, label: "ช้า (1000ms)" },
-                      ].map((opt) => (
-                        <button
-                          key={opt.ms}
-                          type="button"
-                          className={`control-dock-tab${(draft.transitionMs ?? 450) === opt.ms ? " is-active" : ""}`}
-                          onClick={() => {
-                            setDraft((current) => ({ ...current, transitionMs: opt.ms }));
-                            commit((current) => ({ ...current, transitionMs: opt.ms }));
-                            try {
-                              localStorage.setItem(
-                                transitionKey(roomId),
-                                JSON.stringify({
-                                  transition: draft.transition ?? "fade",
-                                  transitionMs: opt.ms,
-                                }),
-                              );
-                            } catch {
-                              /* optional */
-                            }
-                          }}
-                        >
-                          {opt.label}
-                        </button>
-                      ))}
-                    </div>
-                    <div className="control-dock-tr-grid">
-                      {TRANSITIONS.map((t) => {
-                        const activeTr = (draft.transition ?? "fade") === t.id;
-                        return (
-                          <button
-                            key={t.id}
-                            type="button"
-                            className={`control-dock-tr-btn${activeTr ? " is-active" : ""}`}
-                            onClick={() => {
-                              setDraft((current) => ({ ...current, transition: t.id }));
-                              commit((current) => ({ ...current, transition: t.id }));
-                              try {
-                                localStorage.setItem(
-                                  transitionKey(roomId),
-                                  JSON.stringify({
-                                    transition: t.id,
-                                    transitionMs: draft.transitionMs ?? 450,
-                                  }),
-                                );
-                              } catch {
-                                /* optional */
-                              }
-                              setNotice(`เปลี่ยนเอฟเฟกต์เป็น ${t.name} (${t.label}) แล้ว`);
-                            }}
-                          >
-                            <strong>{t.name}</strong>
-                            <small>{t.label}</small>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {!dockExpanded && hoverDockPanel && (
+          <footer className="control-show-dock is-collapsed">
+            {hoverDockPanel && (
               <div
-                className={`control-dock-hover-panel${hoverDockPanel === "translate" ? " is-compact" : ""}`}
+                className={`control-dock-hover-panel${
+                  hoverDockPanel === "translate" || hoverDockPanel === "live" ? " is-compact" : ""
+                }`}
                 role="region"
                 aria-label={
-                  hoverDockPanel === "kv"
-                    ? "ส่ง KV ขึ้น LIVE ด่วน"
-                    : hoverDockPanel === "decks"
-                      ? "ส่ง Deck ขึ้น LIVE ด่วน"
-                      : "เริ่ม/หยุด แปลสดด้วยค่าที่ตั้งไว้"
+                  hoverDockPanel === "live"
+                    ? "ควบคุมกล่องพรีวิว LIVE"
+                    : hoverDockPanel === "kv"
+                      ? "ส่ง KV ขึ้น LIVE ด่วน"
+                      : hoverDockPanel === "decks"
+                        ? "ส่ง Deck ขึ้น LIVE ด่วน"
+                        : "เริ่ม/หยุด แปลสดด้วยค่าที่ตั้งไว้"
                 }
                 onMouseEnter={cancelCloseHoverPanel}
                 onMouseLeave={scheduleCloseHoverPanel}
               >
-                {hoverDockPanel === "translate" ? (
+                {hoverDockPanel === "live" ? (
+                  <div className="control-dock-hover-translate">
+                    <div className="control-dock-hover-translate-info">
+                      <span
+                        className={`control-source-dot${!program.hold && !program.blackout ? " is-online" : ""}`}
+                      />
+                      <strong>LIVE Monitor Box</strong>
+                      <span className="control-dock-hover-pill is-subtle">
+                        {program.blackout
+                          ? "จอดำ (Blackout)"
+                          : program.hold
+                            ? `พักจอ · ${program.hold.customTitle || program.holdTexts[program.hold.id].title}`
+                            : "กำลังฉายภาพสด"}
+                      </span>
+                      {tab === "live" && (
+                        <small className="control-dock-hover-status">
+                          (หน้า Live แสดงจอเต็มอยู่แล้ว — ใช้ตั้งค่าจอเล็กตอนสลับแท็บอื่น)
+                        </small>
+                      )}
+                    </div>
+                    <div className="control-dock-hover-translate-controls">
+                      <button
+                        type="button"
+                        aria-pressed={showMiniLive}
+                        className={`control-dock-play-btn is-caption${showMiniLive ? " is-shown" : ""}`}
+                        onClick={() => {
+                          setShowMiniLive((prev) => {
+                            const next = !prev;
+                            if (next) setMiniLiveOpen(true);
+                            return next;
+                          });
+                        }}
+                      >
+                        {showMiniLive ? (
+                          <>
+                            <Eye size={14} /> Show LIVE Box
+                          </>
+                        ) : (
+                          <>
+                            <EyeOff size={14} /> Hide LIVE Box
+                          </>
+                        )}
+                      </button>
+                      {tab !== "live" && (
+                        <button
+                          type="button"
+                          className="control-dock-hover-action"
+                          onClick={() => switchTab("live")}
+                        >
+                          ไปหน้า Live
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ) : hoverDockPanel === "translate" ? (
                   (() => {
                     const translateLive =
                       dockAudio.status === "live" ||
@@ -2132,7 +2010,11 @@ export function ControlRoom({
 
             <div className="control-dock-header">
               <TabsList className="control-dock-nav" aria-label="งานควบคุมเวที">
-                <TabsTrigger value="live" onMouseEnter={closeHoverPanelNow}>
+                <TabsTrigger
+                  value="live"
+                  onMouseEnter={() => openHoverPanel("live")}
+                  onMouseLeave={scheduleCloseHoverPanel}
+                >
                   Live
                 </TabsTrigger>
                 <TabsTrigger
@@ -2186,38 +2068,20 @@ export function ControlRoom({
                 >
                   จอดำ <kbd>K</kbd>
                 </button>
-                <button
-                  type="button"
-                  className="control-dock-toggle"
-                  aria-expanded={dockExpanded}
-                  onClick={() => setDockExpanded((v) => !v)}
-                >
-                  {dockExpanded ? (
-                    <>
-                      <ChevronDown size={15} /> ย่อคำสั่ง
-                    </>
-                  ) : (
-                    <>
-                      <ChevronUp size={15} /> คำสั่งด่วน
-                    </>
-                  )}
-                </button>
               </div>
             </div>
           </footer>
         </Tabs>
       </div>
 
-      {tab !== "live" && (
+      {tab !== "live" && showMiniLive && (
         <aside
           className={`mini-live-pip${miniLiveOpen ? " is-open" : " is-min"}${
-            dockExpanded
-              ? " is-dock-open"
-              : hoverDockPanel === "translate"
-                ? " is-hover-compact"
-                : hoverDockPanel
-                  ? " is-hover-open"
-                  : ""
+            hoverDockPanel === "translate" || hoverDockPanel === "live"
+              ? " is-hover-compact"
+              : hoverDockPanel
+                ? " is-hover-open"
+                : ""
           }`}
           aria-label="หน้าต่างพรีวิว Program LIVE"
         >
