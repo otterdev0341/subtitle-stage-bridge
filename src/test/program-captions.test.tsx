@@ -110,22 +110,22 @@ describe("caption presentation", () => {
     );
     expect(screen.getByText("Alongside B")).toBeTruthy();
   });
-  it("keeps the configured caption area reserved while text appears, changes and hides", () => {
+  it("keeps presentation full-screen when captions are off/empty and docks with fixed line height when visible", () => {
     const empty = defaultCaption();
     empty.text = "";
     empty.visible = false;
     empty.style.maxLines = 3;
     const layout = { ...defaultLayout(), captions: empty };
     const view = render(<StageCanvas layout={layout} streams={emptyStreams()} caption="" editable={false} />);
-    const dock = view.container.querySelector<HTMLElement>(".relay-stage-caption-dock");
-    expect(dock).not.toBeNull();
-    expect(dock?.style.getPropertyValue("--caption-lines")).toBe("3");
+    expect(view.container.querySelector(".relay-stage-caption-dock")).toBeNull();
 
-    const visible = publishCaption(empty, "ต้นฉบับ", "A much longer translated caption", 1000);
+    const visible = publishCaption({ ...empty, visible: true }, "ต้นฉบับ", "A much longer translated caption", 1000);
     view.rerender(
       <StageCanvas layout={{ ...layout, captions: visible }} streams={emptyStreams()} caption="" editable={false} />,
     );
-    expect(view.container.querySelector(".relay-stage-caption-dock")).toBe(dock);
+    const dock = view.container.querySelector<HTMLElement>(".relay-stage-caption-dock");
+    expect(dock).not.toBeNull();
+    expect(dock?.style.getPropertyValue("--caption-lines")).toBe("3");
 
     view.rerender(
       <StageCanvas
@@ -135,8 +135,7 @@ describe("caption presentation", () => {
         editable={false}
       />,
     );
-    expect(view.container.querySelector(".relay-stage-caption-dock")).toBe(dock);
-    expect(dock?.style.getPropertyValue("--caption-lines")).toBe("3");
+    expect(view.container.querySelector(".relay-stage-caption-dock")).toBeNull();
   });
   it("expires text at a shared timestamp, while hold and hide remain independent", () => {
     const track = publishCaption(defaultCaption(), "หนึ่ง", "One", 1000);

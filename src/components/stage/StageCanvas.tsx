@@ -1,5 +1,5 @@
 import { SOURCES, sourceTitle } from "@/lib/sources";
-import { defaultCaption } from "@/lib/captions";
+import { captionIsVisible, defaultCaption } from "@/lib/captions";
 import { ensureKvImageLoaded, isKvImageReady } from "@/lib/kv-preload";
 import { CaptionOverlay } from "./CaptionOverlay";
 import * as React from "react";
@@ -236,6 +236,21 @@ export function StageCanvas({
   const names: LayerName[] = SOURCES.map((s) => s.id);
   // Keep subtitles and logo visible over KV / Hold slides; only blackout hides them.
   const showCaptions = !layout.blackout;
+  const [captionTick, setCaptionTick] = useState(0);
+  useEffect(() => {
+    const exp = layout.captions?.expiresAt;
+    if (!exp || layout.captions?.held || !layout.captions?.visible) return undefined;
+    const wait = exp - Date.now();
+    if (wait <= 0) return undefined;
+    const t = window.setTimeout(() => setCaptionTick((n) => n + 1), wait + 40);
+    return () => window.clearTimeout(t);
+  }, [
+    layout.captions?.expiresAt,
+    layout.captions?.held,
+    layout.captions?.visible,
+    layout.captions?.sequence,
+  ]);
+  void captionTick;
   const captionAppearance = { ...defaultCaption().style, ...layout.captions?.style };
   const captionExtraSpace =
     (captionAppearance.showLogo ? 1.22 : 0) +
@@ -245,8 +260,10 @@ export function StageCanvas({
     "--caption-lines": captionAppearance.maxLines,
     "--caption-extra-space": `${captionExtraSpace}em`,
   } as React.CSSProperties;
-  // Reserve the same dock for empty, hidden and visible captions so Program never resizes mid-sentence.
-  const dockCaptions = !editable && showCaptions && !!layout.captions;
+  // Only dock & shrink the presentation frame when a subtitle is actually visible;
+  // keep full-screen 100% presentation when subtitles are off or empty.
+  const hasVisibleCaption = !!layout.captions && captionIsVisible(layout.captions);
+  const dockCaptions = !editable && showCaptions && hasVisibleCaption;
 
   const stageLayers = (
     <>
