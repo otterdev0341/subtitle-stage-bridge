@@ -45,12 +45,12 @@ export function CaptionOverlay({ track }: { track: CaptionTrack | undefined }) {
   if (!shown || !shown.text) return null;
   const appearance = { ...defaultCaption().style, ...shown.style };
   const isTop = appearance.position === "top";
-  const style = {
+  const style: CSSProperties & { "--caption-lines": number } = {
     ...(isTop ? { top: `${appearance.bottom}%`, bottom: "auto" } : { bottom: `${appearance.bottom}%` }),
     fontSize: `${appearance.fontSize / 19.2}cqw`,
     background: `rgb(14 28 23 / ${Math.max(appearance.background - 6, 45)}%)`,
     "--caption-lines": appearance.maxLines,
-  } as CSSProperties;
+  };
   return (
     <div
       key={shown.segmentId}

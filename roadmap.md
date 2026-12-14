@@ -1,5 +1,6 @@
 # Live subtitle broadcast
 
+- [x] Hide Presenter caption borders and reserve a fixed caption area from the configured line count, including while captions are empty or hidden; verified signed-in Director-to-Presenter delivery with identical media and dock dimensions for empty, short, long and hidden captions, plus 16 passing tests.
 - [x] Add live translation line-count controls and fill-in/fade appearance shared with Presenter; 18 tests pass, signed-in Director-to-Presenter delivery shows the selected three-line limit, clear fades out, and mobile has no horizontal overflow.
 
 - [x] Sweep translation continuity, keyboard scope, room/source navigation, sender cleanup and provider failures; verified all director tabs, real resumed translation, late Presenter captions and room-close cleanup. Existing account settings and records preserved; cross-device video delivery remains unverified.

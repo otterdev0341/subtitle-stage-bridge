@@ -85,7 +85,10 @@ export function OutputRoom({ roomId, presenter }: { roomId: string; presenter: b
     streams[source.id] =
       session.participants.find((p) => p.role === source.id && p.stream)?.stream ?? null;
   return (
-    <main ref={ref} className={`control-output${fullscreen && !awake ? " is-idle" : ""}`}>
+    <main
+      ref={ref}
+      className={`control-output${presenter ? " is-presenter" : ""}${fullscreen && !awake ? " is-idle" : ""}`}
+    >
       {session.layout ? (
         <StageCanvas
           layout={session.layout}
