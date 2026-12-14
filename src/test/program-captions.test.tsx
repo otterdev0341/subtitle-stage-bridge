@@ -59,7 +59,10 @@ describe("caption presentation", () => {
     (target) => {
       const layout = {
         ...defaultLayout(),
-        captions: publishCaption(defaultCaption(), "ต้นฉบับ", "Independent subtitle"),
+        captions: {
+          ...publishCaption(defaultCaption(), "ต้นฉบับ", "Independent subtitle"),
+          style: { ...defaultCaption().style, animation: "none" as const },
+        },
         hold: { id: "wait" as const, target },
       };
       render(<StageCanvas layout={layout} streams={emptyStreams()} caption="" editable={false} />);
@@ -73,7 +76,10 @@ describe("caption presentation", () => {
       <StageCanvas
         layout={{
           ...defaultLayout(),
-          captions: publishCaption(defaultCaption(), "ต้นฉบับ", "Alongside B"),
+          captions: {
+            ...publishCaption(defaultCaption(), "ต้นฉบับ", "Alongside B"),
+            style: { ...defaultCaption().style, animation: "none" as const },
+          },
         }}
         streams={streams}
         caption=""
@@ -81,6 +87,34 @@ describe("caption presentation", () => {
       />,
     );
     expect(screen.getByText("Alongside B")).toBeTruthy();
+  });
+  it("keeps the configured caption area reserved while text appears, changes and hides", () => {
+    const empty = defaultCaption();
+    empty.text = "";
+    empty.visible = false;
+    empty.style.maxLines = 3;
+    const layout = { ...defaultLayout(), captions: empty };
+    const view = render(<StageCanvas layout={layout} streams={emptyStreams()} caption="" editable={false} />);
+    const dock = view.container.querySelector<HTMLElement>(".relay-stage-caption-dock");
+    expect(dock).not.toBeNull();
+    expect(dock?.style.getPropertyValue("--caption-lines")).toBe("3");
+
+    const visible = publishCaption(empty, "ต้นฉบับ", "A much longer translated caption", 1000);
+    view.rerender(
+      <StageCanvas layout={{ ...layout, captions: visible }} streams={emptyStreams()} caption="" editable={false} />,
+    );
+    expect(view.container.querySelector(".relay-stage-caption-dock")).toBe(dock);
+
+    view.rerender(
+      <StageCanvas
+        layout={{ ...layout, captions: { ...visible, visible: false } }}
+        streams={emptyStreams()}
+        caption=""
+        editable={false}
+      />,
+    );
+    expect(view.container.querySelector(".relay-stage-caption-dock")).toBe(dock);
+    expect(dock?.style.getPropertyValue("--caption-lines")).toBe("3");
   });
   it("expires text at a shared timestamp, while hold and hide remain independent", () => {
     const track = publishCaption(defaultCaption(), "หนึ่ง", "One", 1000);

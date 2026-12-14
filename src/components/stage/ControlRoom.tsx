@@ -1820,21 +1820,21 @@ export function ControlRoom({
                 <button
                   type="button"
                   className={`control-dock-chip${!program.hold && !program.blackout ? " is-live" : ""}`}
-                  onClick={() => onCommand({ type: "live" })}
+                  onClick={() => onCommand("live")}
                 >
                   LIVE <kbd>0</kbd>
                 </button>
                 <button
                   type="button"
                   className={`control-dock-chip${program.captions?.visible ? " is-on" : ""}`}
-                  onClick={() => onCommand({ type: "toggle-captions" })}
+                  onClick={() => onCommand("captions")}
                 >
                   ซับ <kbd>S</kbd>
                 </button>
                 <button
                   type="button"
                   className={`control-dock-chip${program.blackout ? " is-on" : ""}`}
-                  onClick={() => onCommand({ type: "blackout" })}
+                  onClick={() => onCommand("blackout")}
                 >
                   จอดำ <kbd>K</kbd>
                 </button>

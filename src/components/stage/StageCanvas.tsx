@@ -1,5 +1,5 @@
 import { SOURCES, sourceTitle } from "@/lib/sources";
-import { captionIsVisible } from "@/lib/captions";
+import { defaultCaption } from "@/lib/captions";
 import { ensureKvImageLoaded, isKvImageReady } from "@/lib/kv-preload";
 import { CaptionOverlay } from "./CaptionOverlay";
 import * as React from "react";
@@ -234,9 +234,18 @@ export function StageCanvas({
   const guides = editable && !shown && !layout.blackout;
   const ghostClip = `polygon(evenodd, 0% 0%, 100% 0%, 100% 100%, 0% 100%, 0% 0%, ${selected.x}% ${selected.y}%, ${selected.x}% ${selected.y + selected.height}%, ${selected.x + selected.width}% ${selected.y + selected.height}%, ${selected.x + selected.width}% ${selected.y}%, ${selected.x}% ${selected.y}%)`;
   const names: LayerName[] = SOURCES.map((s) => s.id);
-  const showCaptions = !layout.blackout;
-  const hasVisibleCaption = !!layout.captions && captionIsVisible(layout.captions);
-  const dockCaptions = !editable && showCaptions && hasVisibleCaption;
+  const showCaptions = !layout.blackout && layout.hold?.target !== "stage";
+  const captionAppearance = { ...defaultCaption().style, ...layout.captions?.style };
+  const captionExtraSpace =
+    (captionAppearance.showLogo ? 1.22 : 0) +
+    (captionAppearance.bilingual ? captionAppearance.maxLines * 1.044 + 0.2 : 0);
+  const captionDockStyle = {
+    fontSize: `${captionAppearance.fontSize / 19.2}cqw`,
+    "--caption-lines": captionAppearance.maxLines,
+    "--caption-extra-space": `${captionExtraSpace}em`,
+  } as React.CSSProperties;
+  // Reserve the same dock for empty, hidden and visible captions so Program never resizes mid-sentence.
+  const dockCaptions = !editable && showCaptions && !!layout.captions;
 
   const stageLayers = (
     <>
@@ -401,7 +410,7 @@ export function StageCanvas({
                 {stageHoldOverlay}
               </div>
             </div>
-            <div className="relay-stage-caption-dock">
+            <div className="relay-stage-caption-dock" style={captionDockStyle}>
               <CaptionOverlay track={layout.captions} />
             </div>
           </div>
