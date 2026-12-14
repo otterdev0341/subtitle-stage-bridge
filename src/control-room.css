@@ -3168,6 +3168,86 @@ body:has(.present-mode) {
   text-overflow: ellipsis;
 }
 
+.control-dock-hover-translate {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  padding: 4px 2px;
+}
+
+.control-dock-hover-translate-info {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.control-dock-hover-translate-info strong {
+  font-size: 12.5px;
+  font-weight: 750;
+  color: #ffffff;
+}
+
+.control-dock-hover-pill.is-subtle {
+  background: rgb(255 255 255 / 10%);
+  border-color: rgb(255 255 255 / 18%);
+  color: #e9f6ee;
+}
+
+.control-dock-hover-status {
+  font-size: 11px;
+  color: rgb(224 240 231 / 72%);
+}
+
+.control-dock-hover-translate-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.control-dock-play-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 15px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 140ms ease, background 140ms ease, opacity 140ms ease;
+}
+
+.control-dock-play-btn.is-play {
+  background: linear-gradient(135deg, #259b67, #48c78a);
+  color: #082016;
+  box-shadow: 0 4px 14px rgb(40 165 108 / 32%);
+}
+
+.control-dock-play-btn.is-play:hover:not(:disabled) {
+  transform: translateY(-1px);
+  filter: brightness(1.06);
+}
+
+.control-dock-play-btn.is-stop {
+  background: rgb(235 90 124 / 24%);
+  border-color: rgb(246 203 212 / 48%);
+  color: #ffe6ec;
+}
+
+.control-dock-play-btn.is-stop:hover:not(:disabled) {
+  transform: translateY(-1px);
+  background: rgb(235 90 124 / 40%);
+}
+
+.control-dock-play-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  transform: none;
+}
+
 .control-dock-subhead {
   display: flex;
   align-items: center;

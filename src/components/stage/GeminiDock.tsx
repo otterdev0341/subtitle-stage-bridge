@@ -80,6 +80,7 @@ export function GeminiDock({
   dockMuted,
   onDockMutedChange,
   onAudioState,
+  controlRef,
 }: {
   settings: TranslationSettings;
   onSettings: (next: TranslationSettings) => void;
@@ -92,6 +93,7 @@ export function GeminiDock({
   dockMuted?: boolean;
   onDockMutedChange?: (muted: boolean) => void;
   onAudioState?: (state: DockAudioState) => void;
+  controlRef?: React.MutableRefObject<{ start: () => void; stop: () => void } | null>;
 }) {
   const requestToken = useServerFn(createGeminiLiveToken);
   const stopRef = useRef<() => void>(() => undefined);
@@ -458,6 +460,20 @@ export function GeminiDock({
   };
 
   const live = status === "live" || status === "connecting" || status === "reconnecting";
+  if (controlRef) {
+    controlRef.current = {
+      start: () => {
+        void start();
+      },
+      stop,
+    };
+  }
+  useEffect(
+    () => () => {
+      if (controlRef) controlRef.current = null;
+    },
+    [controlRef],
+  );
   const swap = useCallback(() => {
     const next = swapLanguages(settingsRef.current);
     settingsRef.current = next;
