@@ -15,7 +15,7 @@ import {
   type StageLayout,
 } from "@/lib/stage-layout";
 
-function useHoldTransition(hold: StageLayout["hold"], cut: boolean) {
+function useHoldTransition(hold: StageLayout["hold"], cut: boolean, durationMs = 450) {
   const [shown, setShown] = useState(hold);
   const [leaving, setLeaving] = useState(false);
   useEffect(() => {
@@ -32,9 +32,9 @@ function useHoldTransition(hold: StageLayout["hold"], cut: boolean) {
     const t = window.setTimeout(() => {
       setShown(null);
       setLeaving(false);
-    }, 450);
+    }, durationMs);
     return () => window.clearTimeout(t);
-  }, [hold?.id, hold?.target, cut]);
+  }, [hold?.id, hold?.target, hold?.kvId, hold?.customImage, hold?.customTitle, cut, durationMs]);
   return { shown, leaving };
 }
 import { HoldSlide } from "./HoldSlide";
@@ -159,7 +159,11 @@ export function StageCanvas({
     setDragging(false);
   };
 
-  const { shown, leaving } = useHoldTransition(layout.hold, layout.transition === "cut");
+  const { shown, leaving } = useHoldTransition(
+    layout.hold,
+    layout.transition === "cut",
+    layout.transitionMs ?? 450,
+  );
   const holdTarget = shown?.target;
   const animClass = `relay-hold-anim relay-hold-anim-${layout.transition ?? "fade"}${leaving ? " is-leaving" : ""}`;
   const selected = layout.layers[layout.activeLayer];
@@ -225,7 +229,10 @@ export function StageCanvas({
             onLostPointerCapture={end}
           >
             {holdTarget === name && shown && (
-              <div key={shown.kvId ?? shown.id} className={`relay-stage-hold-layer ${animClass}`}>
+              <div
+                key={`${shown.kvId ?? shown.id}-${shown.customImage ?? ""}`}
+                className={`relay-stage-hold-layer ${animClass}`}
+              >
                 <HoldSlide
                   id={shown.id}
                   texts={layout.holdTexts}
@@ -351,7 +358,10 @@ export function StageCanvas({
           </div>
         )}
         {holdTarget === "stage" && shown && (
-          <div key={shown.kvId ?? shown.id} className={`relay-stage-hold-full ${animClass}`}>
+          <div
+            key={`${shown.kvId ?? shown.id}-${shown.customImage ?? ""}`}
+            className={`relay-stage-hold-full ${animClass}`}
+          >
             <HoldSlide
               id={shown.id}
               texts={layout.holdTexts}

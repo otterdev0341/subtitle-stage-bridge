@@ -1671,6 +1671,39 @@ export function ControlRoom({
 
                 {dockTab === "transition" && (
                   <div className="control-dock-tr-wrap">
+                    <div className="control-dock-speed-row" role="group" aria-label="ความเร็วเอฟเฟกต์เปลี่ยนสไลด์">
+                      <span>ความเร็ว ({draft.transitionMs ?? 450}ms):</span>
+                      {[
+                        { ms: 200, label: "เร็วมาก (200ms)" },
+                        { ms: 300, label: "เร็ว (300ms)" },
+                        { ms: 450, label: "มาตรฐาน (450ms)" },
+                        { ms: 700, label: "นุ่มนวล (700ms)" },
+                        { ms: 1000, label: "ช้า (1000ms)" },
+                      ].map((opt) => (
+                        <button
+                          key={opt.ms}
+                          type="button"
+                          className={`control-dock-tab${(draft.transitionMs ?? 450) === opt.ms ? " is-active" : ""}`}
+                          onClick={() => {
+                            setDraft((current) => ({ ...current, transitionMs: opt.ms }));
+                            commit((current) => ({ ...current, transitionMs: opt.ms }));
+                            try {
+                              localStorage.setItem(
+                                transitionKey(roomId),
+                                JSON.stringify({
+                                  transition: draft.transition ?? "fade",
+                                  transitionMs: opt.ms,
+                                }),
+                              );
+                            } catch {
+                              /* optional */
+                            }
+                          }}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
                     <div className="control-dock-tr-grid">
                       {TRANSITIONS.map((t) => {
                         const activeTr = (draft.transition ?? "fade") === t.id;
@@ -1763,7 +1796,7 @@ export function ControlRoom({
 
       {tab !== "live" && (
         <aside
-          className={`mini-live-pip${miniLiveOpen ? " is-open" : " is-min"}`}
+          className={`mini-live-pip${miniLiveOpen ? " is-open" : " is-min"}${dockExpanded ? " is-dock-open" : ""}`}
           aria-label="หน้าต่างพรีวิว Program LIVE"
         >
           {miniLiveOpen ? (

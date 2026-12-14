@@ -4,9 +4,11 @@ import { Button } from "@/components/ui/button";
 import { TRANSITIONS, type TransitionKind } from "@/lib/stage-layout";
 
 const SPEED_OPTIONS = [
-  { ms: 250, label: "เร็ว (250ms)" },
+  { ms: 200, label: "เร็วมาก (200ms)" },
+  { ms: 300, label: "เร็ว (300ms)" },
   { ms: 450, label: "มาตรฐาน (450ms)" },
   { ms: 700, label: "นุ่มนวล (700ms)" },
+  { ms: 1000, label: "ช้า (1000ms)" },
 ] as const;
 
 type Props = {
@@ -54,20 +56,35 @@ export function TransitionPanel({ value, durationMs, onChange, onDurationChange 
             เลือกเอฟเฟกต์เวลาเปลี่ยนสไลด์ พักจอ หรือส่ง KV ขึ้นเวที พร้อมดูตัวอย่างจริงและคำอธิบายแต่ละแบบ
           </p>
         </div>
-        <div className="tr-speed-group" role="group" aria-label="ความเร็วแอนิเมชัน">
-          {SPEED_OPTIONS.map((opt) => (
-            <button
-              key={opt.ms}
-              type="button"
-              className={`kv-filter-pill${durationMs === opt.ms ? " is-active" : ""}`}
-              onClick={() => {
-                onDurationChange(opt.ms);
-                replay();
+        <div className="tr-speed-controls">
+          <div className="tr-speed-group" role="group" aria-label="ความเร็วแอนิเมชัน">
+            {SPEED_OPTIONS.map((opt) => (
+              <button
+                key={opt.ms}
+                type="button"
+                className={`kv-filter-pill${durationMs === opt.ms ? " is-active" : ""}`}
+                onClick={() => {
+                  onDurationChange(opt.ms);
+                  replay();
+                }}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+          <label className="tr-speed-slider">
+            <span>ปรับละเอียด: {durationMs} ms</span>
+            <input
+              type="range"
+              min={150}
+              max={1200}
+              step={50}
+              value={durationMs}
+              onChange={(e) => {
+                onDurationChange(Number(e.target.value));
               }}
-            >
-              {opt.label}
-            </button>
-          ))}
+            />
+          </label>
         </div>
       </div>
 
