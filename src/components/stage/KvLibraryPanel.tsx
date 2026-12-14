@@ -1,12 +1,14 @@
 import { useState } from "react";
-import { Eye, ImagePlus, Pin, Plus, Trash2, Tv, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Eye, GripVertical, ImagePlus, Pin, Plus, Trash2, Tv, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   KV_CATEGORY_LABELS,
   activeKvVariant,
   formatAspectLabel,
   measureImageUrl,
+  moveKvItem,
   readFileAsDataUrl,
+  reorderKvItems,
   resolutionBadge,
   sortKvItems,
   type KvCategory,
@@ -45,6 +47,8 @@ export function KvLibraryPanel({
   const [newFile, setNewFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [previewId, setPreviewId] = useState<string | null>(null);
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [dragOverId, setDragOverId] = useState<string | null>(null);
 
   const sorted = sortKvItems(items);
   const visibleItems = sorted.filter((item) => {
@@ -96,6 +100,7 @@ export function KvLibraryPanel({
         category: newCategory,
         note: newNote.trim(),
         pinned: false,
+        order: items.length,
         activeVariantId: variants[0]?.id,
         variants,
         updatedAt: Date.now(),
@@ -245,6 +250,7 @@ export function KvLibraryPanel({
         <table className="kv-table">
           <thead>
             <tr>
+              <th scope="col" className="w-24">ลำดับ</th>
               <th scope="col" className="w-12">ปักหมุด</th>
               <th scope="col" className="w-36">ตัวอย่าง</th>
               <th scope="col">ชื่อ &amp; หมวดหมู่</th>
@@ -254,11 +260,62 @@ export function KvLibraryPanel({
             </tr>
           </thead>
           <tbody>
-            {visibleItems.map((item) => {
+            {visibleItems.map((item, rowIndex) => {
               const active = activeKvVariant(item);
               const isLive = activeHoldId === item.id || activeHoldId === item.builtInHoldId;
+              const isDragOver = dragOverId === item.id && dragId !== item.id;
               return (
-                <tr key={item.id} className={isLive ? "is-live-row" : undefined}>
+                <tr
+                  key={item.id}
+                  draggable
+                  onDragStart={() => setDragId(item.id)}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    if (dragOverId !== item.id) setDragOverId(item.id);
+                  }}
+                  onDragLeave={() => {
+                    if (dragOverId === item.id) setDragOverId(null);
+                  }}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    if (dragId && dragId !== item.id) {
+                      onChange(reorderKvItems(items, dragId, item.id));
+                    }
+                    setDragId(null);
+                    setDragOverId(null);
+                  }}
+                  onDragEnd={() => {
+                    setDragId(null);
+                    setDragOverId(null);
+                  }}
+                  className={`${isLive ? "is-live-row" : ""}${isDragOver ? " is-drag-over" : ""}`.trim() || undefined}
+                >
+                  <td>
+                    <div className="kv-order-cell">
+                      <span className="kv-drag-handle" title="ลากเพื่อจัดลำดับ">
+                        <GripVertical size={14} />
+                      </span>
+                      <span className="kv-order-num">#{rowIndex + 1}</span>
+                      <div className="kv-order-arrows">
+                        <button
+                          type="button"
+                          aria-label={`เลื่อน ${item.title} ขึ้น`}
+                          disabled={rowIndex === 0}
+                          onClick={() => onChange(moveKvItem(items, item.id, -1))}
+                        >
+                          <ArrowUp size={12} />
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`เลื่อน ${item.title} ลง`}
+                          disabled={rowIndex === visibleItems.length - 1}
+                          onClick={() => onChange(moveKvItem(items, item.id, 1))}
+                        >
+                          <ArrowDown size={12} />
+                        </button>
+                      </div>
+                    </div>
+                  </td>
                   <td>
                     <button
                       type="button"
@@ -388,7 +445,7 @@ export function KvLibraryPanel({
             })}
             {visibleItems.length === 0 && (
               <tr>
-                <td colSpan={6} className="kv-empty-cell">
+                <td colSpan={7} className="kv-empty-cell">
                   ยังไม่มีรายการในหมวดนี้ กดปุ่ม “เพิ่ม KV / รูป Speaker” เพื่อเริ่มต้น
                 </td>
               </tr>

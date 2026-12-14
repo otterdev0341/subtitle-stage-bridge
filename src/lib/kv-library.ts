@@ -19,6 +19,7 @@ export type KvItem = {
   category: KvCategory;
   note: string;
   pinned: boolean;
+  order?: number | undefined;
   builtInHoldId?: HoldSlideId | undefined;
   activeVariantId?: string | undefined;
   variants: KvVariant[];
@@ -62,10 +63,41 @@ export function activeKvVariant(item: KvItem): KvVariant | undefined {
 }
 
 export function sortKvItems(items: KvItem[]): KvItem[] {
-  return [...items].sort((a, b) => {
-    if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
-    return b.updatedAt - a.updatedAt;
-  });
+  return [...items]
+    .map((item, idx) => ({ item, idx }))
+    .sort((a, b) => {
+      if (a.item.pinned !== b.item.pinned) return a.item.pinned ? -1 : 1;
+      const ao = a.item.order ?? a.idx;
+      const bo = b.item.order ?? b.idx;
+      if (ao !== bo) return ao - bo;
+      return b.item.updatedAt - a.item.updatedAt;
+    })
+    .map(({ item }) => item);
+}
+
+/** Reorders `items` by moving `fromId` to the position of `toId` and normalizes `order` indices. */
+export function reorderKvItems(items: KvItem[], fromId: string, toId: string): KvItem[] {
+  if (fromId === toId) return items;
+  const list = sortKvItems(items);
+  const fromIdx = list.findIndex((i) => i.id === fromId);
+  const toIdx = list.findIndex((i) => i.id === toId);
+  if (fromIdx < 0 || toIdx < 0) return items;
+  const [moved] = list.splice(fromIdx, 1);
+  if (!moved) return items;
+  list.splice(toIdx, 0, moved);
+  return list.map((item, index) => ({ ...item, order: index }));
+}
+
+/** Moves an item up (-1) or down (+1) in the sorted KV list and normalizes `order` indices. */
+export function moveKvItem(items: KvItem[], id: string, delta: -1 | 1): KvItem[] {
+  const list = sortKvItems(items);
+  const idx = list.findIndex((i) => i.id === id);
+  const target = idx + delta;
+  if (idx < 0 || target < 0 || target >= list.length) return items;
+  const [moved] = list.splice(idx, 1);
+  if (!moved) return items;
+  list.splice(target, 0, moved);
+  return list.map((item, index) => ({ ...item, order: index }));
 }
 
 export function defaultKvItems(
