@@ -2902,6 +2902,11 @@ body:has(.present-mode) {
   border-color: #86e3ab;
 }
 
+.control-dock-deck-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .control-dock-deck-top {
   display: flex;
   align-items: center;
@@ -3161,6 +3166,14 @@ body:has(.present-mode) {
   background: #1d7a52;
   color: #ffffff;
   border-color: transparent;
+}
+
+.live-deck-go-btn:disabled {
+  opacity: 0.52;
+  cursor: not-allowed;
+  background: rgb(27 116 77 / 6%);
+  color: #556b5e;
+  border-color: rgb(27 116 77 / 14%);
 }
 
 .live-deck-chip.is-on {
