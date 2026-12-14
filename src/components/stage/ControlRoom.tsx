@@ -1899,7 +1899,7 @@ export function ControlRoom({
 
             {!dockExpanded && hoverDockPanel && (
               <div
-                className="control-dock-hover-panel"
+                className={`control-dock-hover-panel${hoverDockPanel === "translate" ? " is-compact" : ""}`}
                 role="region"
                 aria-label={
                   hoverDockPanel === "kv"
@@ -2192,7 +2192,15 @@ export function ControlRoom({
 
       {tab !== "live" && (
         <aside
-          className={`mini-live-pip${miniLiveOpen ? " is-open" : " is-min"}${dockExpanded || hoverDockPanel ? " is-dock-open" : ""}`}
+          className={`mini-live-pip${miniLiveOpen ? " is-open" : " is-min"}${
+            dockExpanded
+              ? " is-dock-open"
+              : hoverDockPanel === "translate"
+                ? " is-hover-compact"
+                : hoverDockPanel
+                  ? " is-hover-open"
+                  : ""
+          }`}
           aria-label="หน้าต่างพรีวิว Program LIVE"
         >
           {miniLiveOpen ? (
