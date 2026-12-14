@@ -77,7 +77,7 @@ describe("Preview and Program", () => {
 });
 describe("caption presentation", () => {
   it.each(["presentation", "stage"] as const)(
-    "keeps independent captions on a %s hold only when the whole stage is not held",
+    "keeps independent captions visible over a %s hold / KV slide unless blacked out",
     (target) => {
       const layout = {
         ...defaultLayout(),
@@ -88,7 +88,7 @@ describe("caption presentation", () => {
         hold: { id: "wait" as const, target },
       };
       render(<StageCanvas layout={layout} streams={emptyStreams()} caption="" editable={false} />);
-      expect(!!screen.queryByText("Independent subtitle")).toBe(target !== "stage");
+      expect(!!screen.queryByText("Independent subtitle")).toBe(true);
     },
   );
   it("renders text subtitles alongside an active B video stream", () => {

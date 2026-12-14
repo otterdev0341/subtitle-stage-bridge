@@ -234,7 +234,8 @@ export function StageCanvas({
   const guides = editable && !shown && !layout.blackout;
   const ghostClip = `polygon(evenodd, 0% 0%, 100% 0%, 100% 100%, 0% 100%, 0% 0%, ${selected.x}% ${selected.y}%, ${selected.x}% ${selected.y + selected.height}%, ${selected.x + selected.width}% ${selected.y + selected.height}%, ${selected.x + selected.width}% ${selected.y}%, ${selected.x}% ${selected.y}%)`;
   const names: LayerName[] = SOURCES.map((s) => s.id);
-  const showCaptions = !layout.blackout && layout.hold?.target !== "stage";
+  // Keep subtitles and logo visible over KV / Hold slides; only blackout hides them.
+  const showCaptions = !layout.blackout;
   const captionAppearance = { ...defaultCaption().style, ...layout.captions?.style };
   const captionExtraSpace =
     (captionAppearance.showLogo ? 1.22 : 0) +
