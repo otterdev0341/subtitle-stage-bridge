@@ -222,6 +222,7 @@ export function ControlRoom({
       quickSlots: draft.quickSlots,
       program,
       kvItems,
+      primaryKvAspect,
       transition: draft.transition,
       transitionMs: draft.transitionMs,
     });
@@ -232,6 +233,7 @@ export function ControlRoom({
     draft.transition,
     draft.transitionMs,
     kvItems,
+    primaryKvAspect,
     program,
     restored,
     saveState,
@@ -239,7 +241,7 @@ export function ControlRoom({
   useEffect(() => {
     if (!sync.ready) return;
     setTemplates(loadTemplates(localStorage));
-    setPrimaryKvAspect(loadPrimaryKvAspect(roomId));
+    setPrimaryKvAspect(sync.remotePrimaryKvAspect ?? loadPrimaryKvAspect(roomId));
     try {
       const holdTexts = JSON.parse(localStorage.getItem(HOLD_KEY) ?? "null");
       const holdImages = JSON.parse(localStorage.getItem(HOLD_IMG_KEY) ?? "null");
@@ -280,11 +282,10 @@ export function ControlRoom({
       /* persisted settings are optional */
     }
     setRestored(true);
-    const loadedKvs = loadKvLibrary(
-      roomId,
-      programRef.current.holdTexts,
-      programRef.current.holdImages,
-    );
+    const loadedKvs =
+      sync.remoteKvItems && sync.remoteKvItems.length > 0
+        ? sync.remoteKvItems
+        : loadKvLibrary(roomId, programRef.current.holdTexts, programRef.current.holdImages);
     setKvItems(loadedKvs);
     const preloadUrls = Array.from(
       new Set(
@@ -297,6 +298,24 @@ export function ControlRoom({
       commit((current) => ({ ...current, preloadImages: preloadUrls }));
     }
   }, [roomId, setDraft, commit, sync.ready]);
+  // Live cross-device KV sync: when another device on the same account updates KV, apply it here.
+  useEffect(() => {
+    if (!restored || sync.kvSyncVersion === 0) return;
+    if (sync.remoteKvItems && sync.remoteKvItems.length > 0) {
+      setKvItems(sync.remoteKvItems);
+      const preloadUrls = Array.from(
+        new Set(
+          sync.remoteKvItems.flatMap((item) =>
+            item.variants.map((v) => v.url).filter((u) => /^https?:\/\//i.test(u)),
+          ),
+        ),
+      );
+      if (preloadUrls.length) {
+        commit((current) => ({ ...current, preloadImages: preloadUrls }));
+      }
+    }
+    setPrimaryKvAspect(sync.remotePrimaryKvAspect);
+  }, [sync.kvSyncVersion, sync.remoteKvItems, sync.remotePrimaryKvAspect, restored, commit]);
   useEffect(() => {
     if (!restored || !autoLive) return;
     commit((current) => takeScene(current, draft));
@@ -406,6 +425,7 @@ export function ControlRoom({
   const updateKvItems = (next: KvItem[]) => {
     setKvItems(next);
     saveKvLibrary(roomId, next);
+    void sync.saveKvNow(next, primaryKvAspect);
     const urls = Array.from(
       new Set(
         next.flatMap((item) =>
@@ -1678,6 +1698,7 @@ export function ControlRoom({
               onPrimaryAspectChange={(aspect) => {
                 setPrimaryKvAspect(aspect);
                 savePrimaryKvAspect(roomId, aspect);
+                void sync.saveKvNow(kvItems, aspect);
               }}
               onGoLive={fireKvLive}
               onClearLive={clearKvLive}
