@@ -1,5 +1,6 @@
 import { SOURCES, sourceTitle } from "@/lib/sources";
 import { captionIsVisible } from "@/lib/captions";
+import { ensureKvImageLoaded, isKvImageReady } from "@/lib/kv-preload";
 import { CaptionOverlay } from "./CaptionOverlay";
 import * as React from "react";
 import { useEffect, useRef, useState } from "react";
@@ -26,16 +27,22 @@ function useHoldTransition(
   const [leaving, setLeaving] = useState(false);
   const shownRef = useRef(shown);
   shownRef.current = shown;
+  const requestedKeyRef = useRef("");
 
   const nextImg = hold ? (hold.customImage ?? holdImages?.[hold.id]) : undefined;
+  const nextKey = hold
+    ? `${hold.id}|${hold.target}|${hold.kvId ?? ""}|${nextImg ?? ""}|${hold.customTitle ?? ""}`
+    : "";
 
   useEffect(() => {
     let cancelled = false;
     let clearPrevTimer: number | undefined;
     let leaveTimer: number | undefined;
+    requestedKeyRef.current = nextKey;
 
     const commitNext = () => {
-      if (cancelled) return;
+      // Criteria: only transition if this loaded KV still matches the latest requested KV.
+      if (cancelled || requestedKeyRef.current !== nextKey) return;
       const current = shownRef.current;
       if (!cut && current) {
         setPrevShown(current);
@@ -50,24 +57,14 @@ function useHoldTransition(
     };
 
     if (hold) {
-      if (nextImg && typeof Image !== "undefined") {
-        const loader = new Image();
-        loader.src = nextImg;
-        const done = () => {
-          if (typeof loader.decode === "function") {
-            void loader.decode().then(commitNext, commitNext);
-          } else {
-            commitNext();
-          }
-        };
-        if (loader.complete && loader.naturalWidth > 0) {
-          done();
-        } else {
-          loader.onload = done;
-          loader.onerror = commitNext;
-        }
-      } else {
+      // Criteria check: if the exact requested KV image is already decoded in the preload cache,
+      // transition immediately; otherwise wait until this exact image finishes loading & decoding.
+      if (!nextImg || isKvImageReady(nextImg)) {
         commitNext();
+      } else {
+        void ensureKvImageLoaded(nextImg).then(() => {
+          commitNext();
+        });
       }
       return () => {
         cancelled = true;
@@ -92,7 +89,7 @@ function useHoldTransition(
       cancelled = true;
       if (leaveTimer) window.clearTimeout(leaveTimer);
     };
-  }, [hold?.id, hold?.target, hold?.kvId, hold?.customImage, hold?.customTitle, nextImg, cut, durationMs]);
+  }, [nextKey, nextImg, cut, durationMs]);
 
   return { shown, prevShown, leaving };
 }

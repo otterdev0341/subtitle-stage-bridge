@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { useBroadcastSession } from "@/lib/use-broadcast-session";
 import { useShowKeyboard } from "@/hooks/use-show-keyboard";
 import { defaultLayout } from "@/lib/stage-layout";
+import { preloadKvImages } from "@/lib/kv-preload";
 import { SOURCES, emptyStreams } from "@/lib/sources";
 import { roomPath } from "@/lib/room-links";
 import { StageCanvas } from "./StageCanvas";
@@ -15,23 +16,15 @@ export function OutputRoom({ roomId, presenter }: { roomId: string; presenter: b
   const [fullscreen, setFullscreen] = useState(false);
   const [awake, setAwake] = useState(true);
   const [help, setHelp] = useState(false);
-  const preloadedRef = useRef<Set<string>>(new Set());
   useEffect(() => {
     const layout = session.layout;
-    if (!layout || typeof Image === "undefined") return;
+    if (!layout) return;
     const urls = [
       ...(layout.preloadImages ?? []),
       ...Object.values(layout.holdImages ?? {}).filter((u): u is string => !!u),
       ...(layout.hold?.customImage ? [layout.hold.customImage] : []),
     ];
-    for (const url of urls) {
-      if (!url || preloadedRef.current.has(url)) continue;
-      preloadedRef.current.add(url);
-      const img = new Image();
-      img.decoding = "async";
-      img.src = url;
-      if (typeof img.decode === "function") void img.decode().catch(() => undefined);
-    }
+    preloadKvImages(urls);
   }, [session.layout?.preloadImages, session.layout?.holdImages, session.layout?.hold?.customImage]);
 
   useEffect(() => {
