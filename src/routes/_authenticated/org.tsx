@@ -11,7 +11,16 @@ import { listMyOrgs } from "@/lib/org.functions";
 export const Route = createFileRoute("/_authenticated/org")({
   validateSearch: (search: Record<string, unknown>): { org?: string } =>
     typeof search["org"] === "string" ? { org: search["org"] } : {},
-  head: () => ({ meta: [{ title: "องค์กร — Live Relay" }] }),
+  head: () => ({
+    meta: [
+      { title: "องค์กร — Live Relay" },
+      { name: "description", content: "จัดการสมาชิก แผนก และเวลาใช้งานแปลสดขององค์กร" },
+      { property: "og:title", content: "องค์กร — Live Relay" },
+      { property: "og:description", content: "จัดการสมาชิก แผนก และเวลาใช้งานแปลสดขององค์กร" },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
   component: OrgPage,
 });
 
