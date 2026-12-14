@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { ArrowDown, ArrowUp, Eye, GripVertical, ImagePlus, Pin, Plus, Trash2, Tv, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Eye, Flag, GripVertical, ImagePlus, Pin, Plus, Trash2, Tv, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   KV_CATEGORY_LABELS,
   activeKvVariant,
+  applyPrimaryAspectToItems,
   formatAspectLabel,
   measureImageUrl,
   moveKvItem,
@@ -20,8 +21,10 @@ import { HOLD_IMAGE_MAX_BYTES, HOLD_IMAGE_TYPES, type HoldSlideId } from "@/lib/
 type Props = {
   items: KvItem[];
   activeHoldId?: string | null;
+  primaryAspect?: string | null;
   uploading?: boolean;
   onChange: (next: KvItem[]) => void;
+  onPrimaryAspectChange?: (aspect: string | null) => void;
   onGoLive: (item: KvItem, variant?: KvVariant) => void;
   onClearLive: () => void;
   onUploadFile?: (slide: HoldSlideId | "kv", file: File) => Promise<string | undefined>;
@@ -31,8 +34,10 @@ type Props = {
 export function KvLibraryPanel({
   items,
   activeHoldId,
+  primaryAspect = null,
   uploading = false,
   onChange,
+  onPrimaryAspectChange,
   onGoLive,
   onClearLive,
   onUploadFile,
@@ -128,15 +133,54 @@ export function KvLibraryPanel({
     try {
       const variant = await buildVariantFromFile(file, item.builtInHoldId);
       if (!variant) return;
+      const shouldPromotePrimary =
+        item.variants.length === 0 ||
+        !item.activeVariantId ||
+        (primaryAspect !== null && variant.aspectLabel === primaryAspect);
       updateItem(item.id, {
         variants: [...item.variants, variant],
-        activeVariantId: variant.id,
+        activeVariantId: shouldPromotePrimary ? variant.id : item.activeVariantId,
       });
-      onNotice?.(`เพิ่มความละเอียด ${variant.label} ให้ "${item.title}" แล้ว`);
+      onNotice?.(
+        shouldPromotePrimary
+          ? `เพิ่มความละเอียด ${variant.label} และตั้งเป็น Primary ให้ "${item.title}" แล้ว`
+          : `เพิ่มความละเอียด ${variant.label} ให้ "${item.title}" แล้ว (คง Primary เดิมไว้)`,
+      );
     } finally {
       setBusy(false);
     }
   };
+
+  const flagPrimaryVariant = (item: KvItem, variant: KvVariant) => {
+    updateItem(item.id, { activeVariantId: variant.id });
+    onNotice?.(`ตั้งความละเอียด ${variant.aspectLabel} (${variant.width}×${variant.height}) เป็น Primary ของ "${item.title}" แล้ว`);
+  };
+
+  const flagRoomPrimaryAspect = (aspect: string | null) => {
+    onPrimaryAspectChange?.(aspect);
+    if (!aspect) {
+      onNotice?.("ยกเลิก Flag ความละเอียดหลักรวมของห้องแล้ว (ใช้ค่า Primary ของแต่ละ KV)");
+      return;
+    }
+    const updated = applyPrimaryAspectToItems(items, aspect);
+    const matchedCount = items.filter((item) =>
+      item.variants.some((v) => v.aspectLabel === aspect),
+    ).length;
+    onChange(updated);
+    onNotice?.(
+      matchedCount > 0
+        ? `ตั้ง Flag Primary เป็น ${aspect} ให้ ${matchedCount} รายการที่มีไฟล์นี้แล้ว`
+        : `ตั้ง Flag Primary เป็น ${aspect} แล้ว (จะเลือกให้อัตโนมัติเมื่ออัปโหลดไฟล์ ${aspect})`,
+    );
+  };
+
+  const availableAspects = Array.from(
+    new Set([
+      "16:9",
+      "4:3",
+      ...items.flatMap((i) => i.variants.map((v) => v.aspectLabel)),
+    ]),
+  );
 
   const removeVariant = (item: KvItem, variantId: string) => {
     const remaining = item.variants.filter((v) => v.id !== variantId);
@@ -184,6 +228,44 @@ export function KvLibraryPanel({
             {label}
           </button>
         ))}
+      </div>
+
+      <div className="kv-primary-bar" role="group" aria-label="ตั้งค่าความละเอียดหลัก (Primary Resolution)">
+        <span className="kv-primary-bar-label">
+          <Flag size={13} /> Flag ความละเอียดหลัก (Primary):
+        </span>
+        <div className="kv-primary-bar-pills">
+          {availableAspects.map((aspect) => {
+            const count = items.filter((item) =>
+              item.variants.some((v) => v.aspectLabel === aspect),
+            ).length;
+            const isFlagged = primaryAspect === aspect;
+            return (
+              <button
+                key={aspect}
+                type="button"
+                aria-pressed={isFlagged}
+                className={`kv-primary-pill${isFlagged ? " is-active" : ""}`}
+                onClick={() => flagRoomPrimaryAspect(isFlagged ? null : aspect)}
+                title={`ตั้ง ${aspect} เป็นความละเอียดหลัก (Primary) สำหรับ KV ทั้งห้อง`}
+              >
+                <Flag size={11} />
+                <span>{aspect}</span>
+                {count > 0 && <small>({count})</small>}
+                {isFlagged && <em className="kv-primary-tag">Primary</em>}
+              </button>
+            );
+          })}
+          {primaryAspect && (
+            <button
+              type="button"
+              className="kv-primary-clear"
+              onClick={() => flagRoomPrimaryAspect(null)}
+            >
+              ล้าง Flag
+            </button>
+          )}
+        </div>
       </div>
 
       {adding && (
@@ -363,28 +445,39 @@ export function KvLibraryPanel({
                       {item.variants.length === 0 && (
                         <span className="control-muted text-xs">ยังไม่มีไฟล์ภาพ (แสดงสไลด์ข้อความ)</span>
                       )}
-                      {item.variants.map((v) => (
-                        <span
-                          key={v.id}
-                          className={`kv-res-chip${active?.id === v.id ? " is-active" : ""}`}
-                        >
-                          <button
-                            type="button"
-                            onClick={() => updateItem(item.id, { activeVariantId: v.id })}
-                            title={`เลือกใช้ความละเอียด ${v.label}`}
+                      {item.variants.map((v) => {
+                        const isPrimary = active?.id === v.id;
+                        return (
+                          <span
+                            key={v.id}
+                            className={`kv-res-chip${isPrimary ? " is-active" : ""}`}
                           >
-                            {resolutionBadge(v)}
-                          </button>
-                          <button
-                            type="button"
-                            className="kv-res-remove"
-                            aria-label={`ลบความละเอียด ${v.label}`}
-                            onClick={() => removeVariant(item, v.id)}
-                          >
-                            <X size={11} />
-                          </button>
-                        </span>
-                      ))}
+                            <button
+                              type="button"
+                              className="kv-res-select"
+                              aria-pressed={isPrimary}
+                              onClick={() => flagPrimaryVariant(item, v)}
+                              title={
+                                isPrimary
+                                  ? `ความละเอียดหลัก (Primary): ${v.label}`
+                                  : `คลิกเพื่อ Flag ${v.label} เป็น Primary`
+                              }
+                            >
+                              <Flag size={10} className="kv-res-flag-icon" />
+                              <span>{resolutionBadge(v)}</span>
+                              {isPrimary && <em className="kv-primary-tag">Primary</em>}
+                            </button>
+                            <button
+                              type="button"
+                              className="kv-res-remove"
+                              aria-label={`ลบความละเอียด ${v.label}`}
+                              onClick={() => removeVariant(item, v.id)}
+                            >
+                              <X size={11} />
+                            </button>
+                          </span>
+                        );
+                      })}
                       <label className="kv-add-res-btn">
                         <ImagePlus size={12} /> + เพิ่มความละเอียด
                         <input
@@ -485,15 +578,18 @@ export function KvLibraryPanel({
             {previewItem.variants.length > 0 && (
               <div className="kv-res-list mb-3">
                 {previewItem.variants.map((v) => {
-                  const isSelected = activeKvVariant(previewItem)?.id === v.id;
+                  const isPrimary = activeKvVariant(previewItem)?.id === v.id;
                   return (
                     <button
                       key={v.id}
                       type="button"
-                      className={`kv-filter-pill${isSelected ? " is-active" : ""}`}
-                      onClick={() => updateItem(previewItem.id, { activeVariantId: v.id })}
+                      aria-pressed={isPrimary}
+                      className={`kv-filter-pill inline-flex items-center gap-1.5${isPrimary ? " is-active" : ""}`}
+                      onClick={() => flagPrimaryVariant(previewItem, v)}
                     >
-                      {resolutionBadge(v)}
+                      <Flag size={11} />
+                      <span>{resolutionBadge(v)}</span>
+                      {isPrimary && <em className="kv-primary-tag">Primary</em>}
                     </button>
                   );
                 })}

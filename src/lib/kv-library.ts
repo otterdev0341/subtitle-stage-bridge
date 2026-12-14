@@ -36,6 +36,38 @@ export function kvStorageKey(roomId: string) {
   return `relay-kv-library-${roomId}`;
 }
 
+export function kvPrimaryAspectKey(roomId: string) {
+  return `relay-kv-primary-aspect-${roomId}`;
+}
+
+export function loadPrimaryKvAspect(roomId: string): string | null {
+  try {
+    const val = window.localStorage.getItem(kvPrimaryAspectKey(roomId));
+    return val && val.trim() ? val.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+export function savePrimaryKvAspect(roomId: string, aspect: string | null) {
+  try {
+    if (aspect) window.localStorage.setItem(kvPrimaryAspectKey(roomId), aspect);
+    else window.localStorage.removeItem(kvPrimaryAspectKey(roomId));
+  } catch {
+    /* ignore */
+  }
+}
+
+/** Flags the matching aspect ratio variant as Primary (`activeVariantId`) across all KV items that have it. */
+export function applyPrimaryAspectToItems(items: KvItem[], aspect: string): KvItem[] {
+  const now = Date.now();
+  return items.map((item) => {
+    const match = item.variants.find((v) => v.aspectLabel === aspect);
+    if (!match || item.activeVariantId === match.id) return item;
+    return { ...item, activeVariantId: match.id, updatedAt: now };
+  });
+}
+
 export function formatAspectLabel(w: number, h: number): string {
   if (!w || !h) return "Auto";
   const ratio = w / h;

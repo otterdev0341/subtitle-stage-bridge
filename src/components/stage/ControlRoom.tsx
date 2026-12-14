@@ -92,8 +92,10 @@ import { MicInvite } from "@/components/station/MicInvite";
 import {
   activeKvVariant,
   loadKvLibrary,
+  loadPrimaryKvAspect,
   resolutionBadge,
   saveKvLibrary,
+  savePrimaryKvAspect,
   sortKvItems,
   type KvItem,
   type KvVariant,
@@ -141,6 +143,7 @@ export function ControlRoom({
   const [templates, setTemplates] = useState<StageTemplate[]>([]);
   const [templateName, setTemplateName] = useState("");
   const [kvItems, setKvItems] = useState<KvItem[]>([]);
+  const [primaryKvAspect, setPrimaryKvAspect] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const workspace = useRef<HTMLDivElement | null>(null);
   const commit = useCallback((action: SetStateAction<StageLayout>) => {
@@ -196,6 +199,7 @@ export function ControlRoom({
   useEffect(() => {
     if (!sync.ready) return;
     setTemplates(loadTemplates(localStorage));
+    setPrimaryKvAspect(loadPrimaryKvAspect(roomId));
     try {
       const holdTexts = JSON.parse(localStorage.getItem(HOLD_KEY) ?? "null");
       const holdImages = JSON.parse(localStorage.getItem(HOLD_IMG_KEY) ?? "null");
@@ -1592,8 +1596,13 @@ export function ControlRoom({
             <KvLibraryPanel
               items={kvItems}
               activeHoldId={program.hold?.kvId ?? program.hold?.id ?? null}
+              primaryAspect={primaryKvAspect}
               uploading={uploading}
               onChange={updateKvItems}
+              onPrimaryAspectChange={(aspect) => {
+                setPrimaryKvAspect(aspect);
+                savePrimaryKvAspect(roomId, aspect);
+              }}
               onGoLive={fireKvLive}
               onClearLive={clearKvLive}
               onUploadFile={(slide, file) => upload(slide, file)}
