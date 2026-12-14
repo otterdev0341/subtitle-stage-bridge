@@ -6,6 +6,7 @@ export type CaptionStyle = {
   bilingual: boolean;
   readingSeconds: number;
   position?: "bottom" | "top";
+  showLogo?: boolean;
   animation?: "none" | "fade" | "fill-fade" | "typewriter";
 };
 export type CaptionTrack = {
@@ -40,6 +41,7 @@ export const defaultCaption = (): CaptionTrack => ({
     bilingual: false,
     readingSeconds: 12,
     position: "bottom",
+    showLogo: true,
     animation: "typewriter",
   },
 });

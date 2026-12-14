@@ -1012,6 +1012,22 @@ export function ControlRoom({
                           >
                             <PanelBottom size={13} className="inline mr-1" /> ด้านล่าง (Bottom)
                           </button>
+                          <button
+                            type="button"
+                            className={`kv-filter-pill${captionTrack.style.showLogo !== false ? " is-active" : ""}`}
+                            aria-pressed={captionTrack.style.showLogo !== false}
+                            onClick={() =>
+                              setCaptions({
+                                ...captionTrack,
+                                style: {
+                                  ...captionTrack.style,
+                                  showLogo: captionTrack.style.showLogo === false,
+                                },
+                              })
+                            }
+                          >
+                            โลโก้ซับซ้ายบน: {captionTrack.style.showLogo !== false ? "เปิด" : "ปิด"}
+                          </button>
                         </div>
                       </div>
 

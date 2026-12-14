@@ -35,6 +35,16 @@ export function CaptionAppearance({ track, onChange }: {
           <option value="none">ไม่มี</option>
         </select>
       </label>
+      <label className="control-checkbox">
+        <input
+          type="checkbox"
+          checked={style.showLogo !== false}
+          onChange={(event) =>
+            onChange({ ...track, style: { ...style, showLogo: event.target.checked } })
+          }
+        />
+        แสดงโลโก้มุมซ้ายบนของซับ
+      </label>
     </div>
   );
 }

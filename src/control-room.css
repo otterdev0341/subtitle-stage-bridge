@@ -1360,6 +1360,20 @@
   min-height: 1.45em;
 }
 
+.control-caption-logo-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  margin-bottom: 0.3em;
+}
+
+.control-caption-logo {
+  height: 0.92em;
+  width: auto;
+  object-fit: contain;
+  display: block;
+}
+
 .control-caption.caption-typewriter.is-typing p:last-child::after {
   content: "";
   display: inline-block;

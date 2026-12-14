@@ -54,9 +54,18 @@ export function CaptionOverlay({ track }: { track: CaptionTrack | undefined }) {
   return (
     <div
       key={shown.segmentId}
-      className={`control-caption caption-${animation}${visible ? "" : " caption-exiting"}${revealed.typing && isTypewriter ? " is-typing" : ""}`}
+      className={`control-caption caption-${animation}${visible ? "" : " caption-exiting"}${revealed.typing && isTypewriter ? " is-typing" : ""}${appearance.showLogo ? " has-logo" : ""}`}
       style={style}
     >
+      {appearance.showLogo && (
+        <div className="control-caption-logo-bar">
+          <img
+            src="/subtitle-logo.png"
+            alt="Subtitle Logo"
+            className="control-caption-logo"
+          />
+        </div>
+      )}
       {appearance.bilingual && shown.source && (
         <p lang={shown.sourceLanguage} className="control-caption-original">
           {revealedSource.text || shown.source}
