@@ -112,9 +112,20 @@ export class InOrderPublisher<T> {
   }
 }
 
-/** Keeps the caption to the latest clauses so a 2-line caption always shows the newest words. */
+/**
+ * Broadcast-style rolling window: keeps words anchored until the window overflows, then advances
+ * by a clean sentence/line chunk instead of shifting a few words left on every incoming phrase.
+ */
 export function rollingLine(previous: string[], next: string, maxChars = 140): string[] {
   const lines = [...previous, next];
-  while (lines.length > 1 && lines.join(" ").length > maxChars) lines.shift();
+  if (lines.join(" ").length <= maxChars) return lines;
+  // Prefer dropping up through the earliest sentence end so the remaining text starts cleanly.
+  const targetChars = Math.max(40, Math.floor(maxChars * 0.62));
+  while (lines.length > 1 && lines.join(" ").length > maxChars) {
+    lines.shift();
+    if (lines.length > 1 && lines.join(" ").length > targetChars && /[.?!。？！]$/.test(lines[0] ?? "")) {
+      lines.shift();
+    }
+  }
   return lines;
 }

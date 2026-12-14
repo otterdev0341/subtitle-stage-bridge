@@ -54,9 +54,9 @@ export function continuesCaption(current: CaptionTrack, next: string, now = Date
   const incoming = next.trim();
   if (!shown || !incoming || !captionIsVisible(current, now)) return false;
   if (incoming.startsWith(shown)) return true;
-  const tailLen = Math.min(shown.length, 24);
+  const tailLen = Math.min(shown.length, 48);
   if (tailLen >= 6 && incoming.includes(shown.slice(-tailLen))) return true;
-  for (let len = Math.min(shown.length, 18); len >= 6; len -= 3) {
+  for (let len = Math.min(shown.length, 32); len >= 6; len -= 3) {
     if (incoming.includes(shown.slice(-len))) return true;
   }
   return false;

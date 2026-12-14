@@ -53,8 +53,7 @@ export function CaptionOverlay({ track }: { track: CaptionTrack | undefined }) {
   };
   return (
     <div
-      key={shown.segmentId}
-      className={`control-caption caption-${animation}${visible ? "" : " caption-exiting"}${revealed.typing && isTypewriter ? " is-typing" : ""}${appearance.showLogo ? " has-logo" : ""}`}
+      className={`control-caption caption-${animation}${visible ? "" : " caption-exiting"}${appearance.showLogo ? " has-logo" : ""}`}
       style={style}
     >
       {appearance.showLogo && (
@@ -68,10 +67,34 @@ export function CaptionOverlay({ track }: { track: CaptionTrack | undefined }) {
       )}
       {appearance.bilingual && shown.source && (
         <p lang={shown.sourceLanguage} className="control-caption-original">
-          {revealedSource.text || shown.source}
+          {isTypewriter ? (
+            <>
+              {revealedSource.settled}
+              {revealedSource.fresh && (
+                <span key={revealedSource.freshKey} className="caption-fresh-word">
+                  {revealedSource.fresh}
+                </span>
+              )}
+            </>
+          ) : (
+            revealedSource.text || shown.source
+          )}
         </p>
       )}
-      <p lang={shown.targetLanguage}>{revealed.text}</p>
+      <p lang={shown.targetLanguage}>
+        {isTypewriter ? (
+          <>
+            {revealed.settled}
+            {revealed.fresh && (
+              <span key={revealed.freshKey} className="caption-fresh-word">
+                {revealed.fresh}
+              </span>
+            )}
+          </>
+        ) : (
+          revealed.text
+        )}
+      </p>
     </div>
   );
 }

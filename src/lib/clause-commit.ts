@@ -11,9 +11,9 @@ export type Clause = {
   endsSentence: boolean;
 };
 
-export const MIN_COMMIT_CHARS = 10;
-export const LONG_RUN_CHARS = 36;
-export const SETTLE_MS = 900;
+export const MIN_COMMIT_CHARS = 14;
+export const LONG_RUN_CHARS = 52;
+export const SETTLE_MS = 1050;
 export const HARD_SETTLE_MS = 1800;
 /** Scripts without spaces (Thai, CJK): never cut inside the last few characters. */
 export const UNSPACED_HOLDBACK = 3;
@@ -22,6 +22,23 @@ const SENTENCE_END = /[.?!。？！]/;
 const CLAUSE_BREAK = /[,;:，、；：]/;
 const THAI_ENDING = /(?:นะครับ|นะคะ|ครับ|ค่ะ|คะ)/g;
 const UNSPACED = /[฀-๿぀-ヿ㐀-鿿]/;
+
+/** Finds the latest safe word boundary <= limit for unspaced scripts (Thai/CJK) via Intl.Segmenter. */
+function lastWordBoundary(text: string, limit: number): number {
+  const safeLimit = Math.min(text.length - UNSPACED_HOLDBACK, limit);
+  if (safeLimit <= 0) return -1;
+  const Segmenter = (Intl as { Segmenter?: typeof Intl.Segmenter }).Segmenter;
+  if (Segmenter) {
+    let best = -1;
+    for (const seg of new Segmenter("th", { granularity: "word" }).segment(text)) {
+      const end = seg.index + seg.segment.length;
+      if (end > safeLimit) break;
+      if (end >= MIN_COMMIT_CHARS) best = end;
+    }
+    if (best >= MIN_COMMIT_CHARS) return best;
+  }
+  return safeLimit;
+}
 
 export class ClauseCommitter {
   private pending = "";
@@ -94,12 +111,16 @@ export class ClauseCommitter {
       // "นะครับ" also contains "ครับ": only cut when the particle is complete.
       const next = text[end] ?? "";
       if (next && /[฀-๿]/.test(next) && !/\s/.test(next)) continue;
-      if (end >= 2) return { at: end, ends: true };
+      // Avoid firing tiny 1–2 word filler particles like "เอ่อ ครับ" on their own.
+      if (end >= 8) return { at: end, ends: true };
     }
     if (text.length > LONG_RUN_CHARS) {
       const at = this.lastSpace(text.length);
       if (at >= MIN_COMMIT_CHARS) return { at, ends: false };
-      if (UNSPACED.test(text)) return { at: text.length - UNSPACED_HOLDBACK, ends: false };
+      if (UNSPACED.test(text)) {
+        const wordAt = lastWordBoundary(text, text.length - UNSPACED_HOLDBACK);
+        if (wordAt > 0) return { at: wordAt, ends: false };
+      }
     }
     return null;
   }

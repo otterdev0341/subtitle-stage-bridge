@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { ClauseCommitter, HARD_SETTLE_MS, SETTLE_MS } from "@/lib/clause-commit";
+import {
+  ClauseCommitter,
+  HARD_SETTLE_MS,
+  LONG_RUN_CHARS,
+  SETTLE_MS,
+  UNSPACED_HOLDBACK,
+} from "@/lib/clause-commit";
 import { resolveDirection } from "@/lib/flex-direction";
 import { InOrderPublisher, clausePrompt, rollingLine, tidyClause } from "@/lib/clause-translation";
 
@@ -54,9 +60,21 @@ describe("clause committer", () => {
 
   it("never splits a long unspaced Thai run inside its last characters", () => {
     const c = new ClauseCommitter();
-    const text = "ก".repeat(40);
+    const len = LONG_RUN_CHARS + 4;
+    const text = "ก".repeat(len);
     const out = c.push(text, 0);
-    expect(out[0]!.text).toHaveLength(37);
+    expect(out[0]!.text.length).toBeLessThanOrEqual(len - UNSPACED_HOLDBACK);
+    expect(out[0]!.text.length).toBeGreaterThanOrEqual(LONG_RUN_CHARS - 6);
+  });
+
+  it("cuts long Thai sentences at a clean word boundary instead of mid-word", () => {
+    const c = new ClauseCommitter();
+    const sentence = "วันนี้เราจะมาพูดคุยกันเรื่องการพัฒนาเทคโนโลยีปัญญาประดิษฐ์สำหรับงานนำเสนอสดบนเวที";
+    const out = c.push(sentence, 0);
+    expect(out).toHaveLength(1);
+    // The cut must stay within the safe holdback and keep whole words intact.
+    expect(out[0]!.text.length).toBeLessThanOrEqual(sentence.length - UNSPACED_HOLDBACK);
+    expect(sentence.startsWith(out[0]!.text)).toBe(true);
   });
 });
 

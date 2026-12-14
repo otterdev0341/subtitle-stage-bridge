@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from "react";
 
 /**
  * Live captions arrive a phrase at a time. Showing each phrase at once reads as jumpy, so the
- * overlay reveals the new words one by one at a steady pace, speeding up when it falls behind.
+ * overlay reveals the new words gently at a calm reading pace, speeding up only when it falls behind.
  */
-export const REVEAL_WORDS_PER_SECOND = 7;
+export const REVEAL_WORDS_PER_SECOND = 6;
 /** Never lag more than this behind the newest words. */
 export const REVEAL_MAX_LAG_MS = 1600;
 
@@ -44,7 +44,7 @@ export function wordStops(text: string, from: number, lang?: string): number[] {
 /** Milliseconds until the next word, given how many words are still waiting. */
 export function revealDelay(waiting: number): number {
   const steady = 1000 / REVEAL_WORDS_PER_SECOND;
-  return Math.max(30, Math.min(steady, REVEAL_MAX_LAG_MS / Math.max(1, waiting)));
+  return Math.max(55, Math.min(steady, REVEAL_MAX_LAG_MS / Math.max(1, waiting)));
 }
 
 /**
@@ -56,26 +56,31 @@ export function useRevealedText(text: string, segment: string, lang?: string): s
 }
 
 /**
- * Smooth typewriter reveal that paces words steadily (catching up when behind) and optionally
- * types from the first word of a brand-new segment as well as appended words.
+ * Calm broadcast-style word reveal: keeps already-read words (`settled`) completely static and
+ * gently fades in only the newly revealed word (`fresh`) without remounting or blinking cursors.
  */
 export function useTypewriterReveal(
   text: string,
   segment: string,
   lang?: string,
   revealNewSegment = false,
-): { text: string; typing: boolean } {
-  const [shown, setShown] = useState(() => (revealNewSegment ? "" : text));
+): { settled: string; fresh: string; freshKey: number; text: string; typing: boolean } {
+  const [state, setState] = useState(() => ({
+    settled: revealNewSegment ? "" : text,
+    fresh: "",
+    freshKey: 0,
+  }));
   const [typing, setTyping] = useState(false);
   const shownRef = useRef(revealNewSegment ? "" : text);
   const segmentRef = useRef(segment);
+  const keyRef = useRef(0);
   useEffect(() => {
     const isNewSegment = segmentRef.current !== segment;
     if (isNewSegment) {
       segmentRef.current = segment;
       if (!revealNewSegment) {
         shownRef.current = text;
-        setShown(text);
+        setState({ settled: text, fresh: "", freshKey: ++keyRef.current });
         setTyping(false);
         return;
       }
@@ -84,17 +89,24 @@ export function useTypewriterReveal(
     let from = isNewSegment ? 0 : resumePoint(shownRef.current, text);
     const stops = wordStops(text, from, lang);
     if (!stops.length) {
-      shownRef.current = text.slice(0, from);
-      setShown(shownRef.current);
+      const full = text.slice(0, from);
+      shownRef.current = full;
+      setState({ settled: full, fresh: "", freshKey: keyRef.current });
       setTyping(false);
       return;
     }
-    // Show first word immediately on a new segment or fresh mount so the box never appears empty.
+    // Show first word gently on a new segment or fresh mount so the box never appears empty.
     if ((isNewSegment || !shownRef.current) && stops.length > 0) {
-      from = stops.shift()!;
+      const firstEnd = stops.shift()!;
+      const firstWord = text.slice(0, firstEnd);
+      from = firstEnd;
+      shownRef.current = firstWord;
+      setState({ settled: "", fresh: firstWord, freshKey: ++keyRef.current });
+    } else {
+      const base = text.slice(0, from);
+      shownRef.current = base;
+      setState({ settled: base, fresh: "", freshKey: keyRef.current });
     }
-    shownRef.current = text.slice(0, from);
-    setShown(shownRef.current);
     if (!stops.length) {
       setTyping(false);
       return;
@@ -107,9 +119,12 @@ export function useTypewriterReveal(
         setTyping(false);
         return;
       }
+      const prev = from;
       from = next;
-      shownRef.current = text.slice(0, from);
-      setShown(shownRef.current);
+      const settled = text.slice(0, prev);
+      const fresh = text.slice(prev, next);
+      shownRef.current = settled + fresh;
+      setState({ settled, fresh, freshKey: ++keyRef.current });
       if (stops.length) {
         timer = window.setTimeout(step, revealDelay(stops.length));
       } else {
@@ -119,5 +134,11 @@ export function useTypewriterReveal(
     timer = window.setTimeout(step, revealDelay(stops.length));
     return () => window.clearTimeout(timer);
   }, [text, segment, lang, revealNewSegment]);
-  return { text: shown, typing };
+  return {
+    settled: state.settled,
+    fresh: state.fresh,
+    freshKey: state.freshKey,
+    text: state.settled + state.fresh,
+    typing,
+  };
 }
