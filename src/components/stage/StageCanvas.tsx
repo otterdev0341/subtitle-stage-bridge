@@ -15,27 +15,86 @@ import {
   type StageLayout,
 } from "@/lib/stage-layout";
 
-function useHoldTransition(hold: StageLayout["hold"], cut: boolean, durationMs = 450) {
+function useHoldTransition(
+  hold: StageLayout["hold"],
+  holdImages: StageLayout["holdImages"],
+  cut: boolean,
+  durationMs = 450,
+) {
   const [shown, setShown] = useState(hold);
+  const [prevShown, setPrevShown] = useState<StageLayout["hold"]>(null);
   const [leaving, setLeaving] = useState(false);
+  const shownRef = useRef(shown);
+  shownRef.current = shown;
+
+  const nextImg = hold ? (hold.customImage ?? holdImages?.[hold.id]) : undefined;
+
   useEffect(() => {
-    if (hold) {
+    let cancelled = false;
+    let clearPrevTimer: number | undefined;
+    let leaveTimer: number | undefined;
+
+    const commitNext = () => {
+      if (cancelled) return;
+      const current = shownRef.current;
+      if (!cut && current) {
+        setPrevShown(current);
+        clearPrevTimer = window.setTimeout(() => {
+          if (!cancelled) setPrevShown(null);
+        }, durationMs + 50);
+      } else {
+        setPrevShown(null);
+      }
       setShown(hold);
       setLeaving(false);
-      return undefined;
+    };
+
+    if (hold) {
+      if (nextImg && typeof Image !== "undefined") {
+        const loader = new Image();
+        loader.src = nextImg;
+        const done = () => {
+          if (typeof loader.decode === "function") {
+            void loader.decode().then(commitNext, commitNext);
+          } else {
+            commitNext();
+          }
+        };
+        if (loader.complete && loader.naturalWidth > 0) {
+          done();
+        } else {
+          loader.onload = done;
+          loader.onerror = commitNext;
+        }
+      } else {
+        commitNext();
+      }
+      return () => {
+        cancelled = true;
+        if (clearPrevTimer) window.clearTimeout(clearPrevTimer);
+      };
     }
+
+    setPrevShown(null);
     if (cut) {
       setShown(null);
+      setLeaving(false);
       return undefined;
     }
     setLeaving(true);
-    const t = window.setTimeout(() => {
-      setShown(null);
-      setLeaving(false);
+    leaveTimer = window.setTimeout(() => {
+      if (!cancelled) {
+        setShown(null);
+        setLeaving(false);
+      }
     }, durationMs);
-    return () => window.clearTimeout(t);
-  }, [hold?.id, hold?.target, hold?.kvId, hold?.customImage, hold?.customTitle, cut, durationMs]);
-  return { shown, leaving };
+    return () => {
+      cancelled = true;
+      if (leaveTimer) window.clearTimeout(leaveTimer);
+    };
+  }, [hold?.id, hold?.target, hold?.kvId, hold?.customImage, hold?.customTitle, nextImg, cut, durationMs]);
+
+  return { shown, prevShown, leaving };
 }
 import { HoldSlide } from "./HoldSlide";
 import { StageMedia, SourcePlane } from "./StageMedia";
@@ -159,8 +218,9 @@ export function StageCanvas({
     setDragging(false);
   };
 
-  const { shown, leaving } = useHoldTransition(
+  const { shown, prevShown, leaving } = useHoldTransition(
     layout.hold,
+    layout.holdImages,
     layout.transition === "cut",
     layout.transitionMs ?? 450,
   );
@@ -355,6 +415,15 @@ export function StageCanvas({
                   onLostPointerCapture={end}
                 />
               ))}
+          </div>
+        )}
+        {prevShown && prevShown.target === "stage" && shown && shown.target === "stage" && (
+          <div className="relay-stage-hold-full" aria-hidden="true">
+            <HoldSlide
+              id={prevShown.id}
+              texts={layout.holdTexts}
+              image={prevShown.customImage ?? layout.holdImages?.[prevShown.id]}
+            />
           </div>
         )}
         {holdTarget === "stage" && shown && (
