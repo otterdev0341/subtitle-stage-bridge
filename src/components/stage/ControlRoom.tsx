@@ -373,7 +373,42 @@ export function ControlRoom({
         ),
       ),
     );
-    commit((current) => ({ ...current, preloadImages: urls }));
+    commit((current) => {
+      let nextHold = current.hold;
+      if (current.hold?.target === "stage") {
+        const liveItem = next.find(
+          (item) =>
+            (current.hold?.kvId && item.id === current.hold.kvId) ||
+            (!current.hold?.kvId && item.builtInHoldId && item.builtInHoldId === current.hold?.id),
+        );
+        if (liveItem) {
+          const nextVariant = activeKvVariant(liveItem);
+          const nextUrl = nextVariant?.url;
+          if (nextUrl !== current.hold.customImage || liveItem.title !== current.hold.customTitle) {
+            nextHold = {
+              ...current.hold,
+              customImage: nextUrl,
+              customTitle: liveItem.title,
+              kvId: liveItem.id,
+            };
+          }
+        }
+      }
+      // Also keep built-in holdImages (shortcuts 1–3) synced with their Primary variant.
+      const nextHoldImages = { ...current.holdImages };
+      for (const item of next) {
+        if (!item.builtInHoldId) continue;
+        const primaryUrl = activeKvVariant(item)?.url;
+        if (primaryUrl) nextHoldImages[item.builtInHoldId] = primaryUrl;
+        else delete nextHoldImages[item.builtInHoldId];
+      }
+      return {
+        ...current,
+        preloadImages: urls,
+        hold: nextHold,
+        holdImages: nextHoldImages,
+      };
+    });
     // Sync built-in wait/title/technical titles back to holdTexts so shortcuts 1–3 stay in sync.
     const builtIns = next.filter((item) => item.builtInHoldId);
     if (builtIns.length) {
