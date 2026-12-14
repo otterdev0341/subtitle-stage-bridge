@@ -252,9 +252,10 @@ export function StageCanvas({
   ]);
   void captionTick;
   const captionAppearance = { ...defaultCaption().style, ...layout.captions?.style };
-  const captionExtraSpace =
-    (captionAppearance.showLogo ? 1.22 : 0) +
-    (captionAppearance.bilingual ? captionAppearance.maxLines * 1.044 + 0.2 : 0);
+  // Logo sits inline on the same row as line 1, so only bilingual mode adds vertical space.
+  const captionExtraSpace = captionAppearance.bilingual
+    ? captionAppearance.maxLines * 1.044 + 0.2
+    : 0;
   const captionDockStyle = {
     fontSize: `${captionAppearance.fontSize / 19.2}cqw`,
     "--caption-lines": captionAppearance.maxLines,

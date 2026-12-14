@@ -1770,11 +1770,11 @@ export function ControlRoom({
                       >
                         {showMiniLive ? (
                           <>
-                            <Eye size={14} /> Show LIVE Box
+                            <EyeOff size={14} /> ซ่อน LIVE Box
                           </>
                         ) : (
                           <>
-                            <EyeOff size={14} /> Hide LIVE Box
+                            <Eye size={14} /> แสดง LIVE Box
                           </>
                         )}
                       </button>
@@ -1848,11 +1848,11 @@ export function ControlRoom({
                           >
                             {captionVisible ? (
                               <>
-                                <Captions size={14} /> Show
+                                <CaptionsOff size={14} /> ซ่อนซับ (Hide)
                               </>
                             ) : (
                               <>
-                                <CaptionsOff size={14} /> Hide
+                                <Captions size={14} /> แสดงซับ (Show)
                               </>
                             )}
                           </button>
