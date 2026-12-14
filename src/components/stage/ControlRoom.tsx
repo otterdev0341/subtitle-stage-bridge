@@ -377,9 +377,36 @@ export function ControlRoom({
     setNotice(`ส่ง KV "${item.title}" ขึ้นจอ LIVE แล้ว`);
   };
   const clearKvLive = () => {
-    commit((current) => ({ ...current, hold: null }));
+    commit((current) => ({ ...current, hold: null, blackout: false }));
     setNotice("กลับไปแสดงภาพสดบน Program แล้ว");
   };
+  const showDeckLive = (id: SourceId) => {
+    commit((current) => ({
+      ...current,
+      hold: null,
+      blackout: false,
+      deckStandby: { ...current.deckStandby, [id]: false },
+      layers: {
+        ...current.layers,
+        [id]: { ...current.layers[id], visible: true },
+      },
+    }));
+    setNotice(`ส่ง ${sourceTitle(id, draft.layers[id].name)} ขึ้นจอ LIVE แล้ว`);
+  };
+  const hideDeckLive = (id: SourceId) => {
+    commit((current) => ({
+      ...current,
+      layers: {
+        ...current.layers,
+        [id]: { ...current.layers[id], visible: false },
+      },
+    }));
+  };
+  const isDeckLiveNow = (id: SourceId) =>
+    !program.hold &&
+    !program.blackout &&
+    !program.deckStandby?.[id] &&
+    program.layers[id].visible;
   const pinnedKvs = sortKvItems(kvItems).filter((i) => i.pinned);
   const allTemplates = [...BUILT_IN_TEMPLATES, ...templates];
   return (
@@ -572,21 +599,36 @@ export function ControlRoom({
                   </Button>
                 </div>
                 <div className="live-decks-compact">
-                  {SOURCES.map((s) => (
-                    <button
-                      key={s.id}
-                      type="button"
-                      className={`live-deck-chip${program.layers[s.id].visible ? " is-on" : ""}`}
-                      onClick={() => {
-                        select(s.id);
-                        setTab("sources");
-                      }}
-                    >
-                      <span className={`control-source-dot${streams[s.id] ? " is-online" : ""}`} />
-                      <strong>{deckLabel(s.id)}</strong>
-                      <small>{streams[s.id] ? "Online" : "Offline"}</small>
-                    </button>
-                  ))}
+                  {SOURCES.map((s) => {
+                    const liveNow = isDeckLiveNow(s.id);
+                    return (
+                      <div
+                        key={s.id}
+                        className={`live-deck-chip${liveNow ? " is-on" : ""}`}
+                      >
+                        <button
+                          type="button"
+                          className="live-deck-chip-info"
+                          onClick={() => {
+                            select(s.id);
+                            setTab("sources");
+                          }}
+                          title="ดูรายละเอียดและตั้งค่า Deck นี้"
+                        >
+                          <span className={`control-source-dot${streams[s.id] ? " is-online" : ""}`} />
+                          <strong>{deckLabel(s.id)}</strong>
+                          <small>{streams[s.id] ? "Online" : "Offline"}</small>
+                        </button>
+                        <button
+                          type="button"
+                          className={`live-deck-go-btn${liveNow ? " is-live" : ""}`}
+                          onClick={() => (liveNow ? hideDeckLive(s.id) : showDeckLive(s.id))}
+                        >
+                          {liveNow ? "● LIVE" : "ขึ้น LIVE"}
+                        </button>
+                      </div>
+                    );
+                  })}
                 </div>
               </section>
 
@@ -1011,7 +1053,7 @@ export function ControlRoom({
                 <div className="deck-preview-grid">
                   {SOURCES.map((s) => {
                     const online = !!streams[s.id];
-                    const onProgram = program.layers[s.id].visible;
+                    const liveNow = isDeckLiveNow(s.id);
                     const isSelected = active === s.id;
                     return (
                       <article
@@ -1045,18 +1087,10 @@ export function ControlRoom({
                           <div className="deck-preview-actions">
                             <Button
                               size="sm"
-                              variant={onProgram ? "default" : "outline"}
-                              onClick={() =>
-                                commit((current) => ({
-                                  ...current,
-                                  layers: {
-                                    ...current.layers,
-                                    [s.id]: { ...current.layers[s.id], visible: !onProgram },
-                                  },
-                                }))
-                              }
+                              variant={liveNow ? "default" : "outline"}
+                              onClick={() => (liveNow ? hideDeckLive(s.id) : showDeckLive(s.id))}
                             >
-                              {onProgram ? "บน LIVE" : "แสดงบน LIVE"}
+                              {liveNow ? "● กำลัง LIVE" : "ส่งขึ้น LIVE"}
                             </Button>
                             <Button size="sm" variant="ghost" onClick={() => select(s.id)}>
                               ตั้งค่า
@@ -1593,21 +1627,13 @@ export function ControlRoom({
                   <div className="control-dock-deck-grid">
                     {SOURCES.map((s) => {
                       const online = !!streams[s.id];
-                      const visible = program.layers[s.id].visible;
+                      const liveNow = isDeckLiveNow(s.id);
                       return (
                         <button
                           key={s.id}
                           type="button"
-                          className={`control-dock-deck-btn${visible ? " is-active" : ""}`}
-                          onClick={() =>
-                            commit((current) => ({
-                              ...current,
-                              layers: {
-                                ...current.layers,
-                                [s.id]: { ...current.layers[s.id], visible: !visible },
-                              },
-                            }))
-                          }
+                          className={`control-dock-deck-btn${liveNow ? " is-active" : ""}`}
+                          onClick={() => (liveNow ? hideDeckLive(s.id) : showDeckLive(s.id))}
                         >
                           <span className="control-dock-deck-top">
                             <span className={`control-source-dot${online ? " is-online" : ""}`} />
@@ -1615,7 +1641,8 @@ export function ControlRoom({
                             <small>{online ? "Online" : "Offline"}</small>
                           </span>
                           <span className="control-dock-deck-sub">
-                            {sourceTitle(s.id, draft.layers[s.id].name)} · {visible ? "บน LIVE" : "ซ่อน"}
+                            {sourceTitle(s.id, draft.layers[s.id].name)} ·{" "}
+                            {liveNow ? "● กำลัง LIVE" : "กดเพื่อส่งขึ้น LIVE"}
                           </span>
                         </button>
                       );
