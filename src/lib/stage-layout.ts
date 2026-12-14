@@ -68,7 +68,10 @@ export type TransitionKind =
   | "zoom"
   | "zoom-out"
   | "wipe-right"
-  | "blur-fade";
+  | "blur-fade"
+  | "iris-bloom"
+  | "flip-3d"
+  | "diagonal-slash";
 
 export type TransitionPreset = {
   id: TransitionKind;
@@ -148,6 +151,27 @@ export const TRANSITIONS: TransitionPreset[] = [
     label: "เบลอกระจกละลาย",
     description: "เบลอละลายแล้วปรับโฟกัสคมชัดขึ้นเข้ากับสไตล์ Liquid Glass",
     useCase: "เหมาะกับงานพรีเมียม แสดงภาพ KV หรือรูป Speaker",
+  },
+  {
+    id: "iris-bloom",
+    name: "Iris Bloom",
+    label: "เปิดวงกลมเบ่งบาน",
+    description: "เปิดม่านวงกลมขยายออกจากกลางเวทีพร้อมแสงนุ่มๆ สุดอลังการ",
+    useCase: "เหมาะกับเปิดงานใหญ่ เปิดตัว Keynote หรือโชว์ Speaker ไฮไลต์",
+  },
+  {
+    id: "flip-3d",
+    name: "3D Stage Flip",
+    label: "พลิกเวที 3 มิติ",
+    description: "หมุนพลิกแผ่นสไลด์แบบ 3D Perspective ให้ความรู้สึกล้ำสมัยและมีพลัง",
+    useCase: "เหมาะกับงานเปิดตัวสินค้า โชว์ฟีเจอร์ใหม่ หรือช่วงประกาศรางวัล",
+  },
+  {
+    id: "diagonal-slash",
+    name: "Diagonal Slash",
+    label: "ปาดเฉียงไฮเทค",
+    description: "ปาดเปิดภาพแนวทแยงเฉียบคมพร้อมแฟลชแสงบางๆ สไตล์งานถ่ายทอดสดระดับโปร",
+    useCase: "เหมาะกับงาน Tech Conference, Esports หรือเปลี่ยนช่วงงานแบบตื่นเต้น",
   },
 ];
 export type StageTemplate = {

@@ -51,7 +51,7 @@ export function TransitionPanel({ value, durationMs, onChange, onDurationChange 
     <section className="control-card tr-panel">
       <div className="control-section-heading">
         <div>
-          <h2>Transition · แอนิเมชันเปลี่ยนสไลด์ (10 รูปแบบ)</h2>
+          <h2>Transition · แอนิเมชันเปลี่ยนสไลด์ ({TRANSITIONS.length} รูปแบบ)</h2>
           <p className="control-muted">
             เลือกเอฟเฟกต์เวลาเปลี่ยนสไลด์ พักจอ หรือส่ง KV ขึ้นเวที พร้อมดูตัวอย่างจริงและคำอธิบายแต่ละแบบ
           </p>

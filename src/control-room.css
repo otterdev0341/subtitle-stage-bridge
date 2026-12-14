@@ -2142,6 +2142,15 @@ body:has(.present-mode) {
 .relay-hold-anim-blur-fade { animation-name: tr-blur-in; }
 .relay-hold-anim-blur-fade.is-leaving { animation-name: tr-fade-out; }
 
+.relay-hold-anim-iris-bloom { animation-name: tr-iris-bloom-in; }
+.relay-hold-anim-iris-bloom.is-leaving { animation-name: tr-fade-out; }
+
+.relay-hold-anim-flip-3d { animation-name: tr-flip-3d-in; transform-origin: center center; backface-visibility: hidden; }
+.relay-hold-anim-flip-3d.is-leaving { animation-name: tr-fade-out; }
+
+.relay-hold-anim-diagonal-slash { animation-name: tr-diagonal-slash-in; }
+.relay-hold-anim-diagonal-slash.is-leaving { animation-name: tr-fade-out; }
+
 @keyframes tr-fade-in {
   from { opacity: 0; }
   to { opacity: 1; }
@@ -2194,6 +2203,21 @@ body:has(.present-mode) {
 @keyframes tr-blur-in {
   from { opacity: 0; filter: blur(18px); transform: scale(1.03); }
   to { opacity: 1; filter: blur(0); transform: scale(1); }
+}
+@keyframes tr-iris-bloom-in {
+  0% { clip-path: circle(0% at 50% 50%); transform: scale(1.08); filter: brightness(1.25); opacity: 0.85; }
+  65% { filter: brightness(1.06); opacity: 1; }
+  100% { clip-path: circle(100% at 50% 50%); transform: scale(1); filter: brightness(1); opacity: 1; }
+}
+@keyframes tr-flip-3d-in {
+  0% { opacity: 0; transform: perspective(1400px) rotateY(-72deg) scale(0.86); filter: brightness(0.85); }
+  55% { opacity: 1; filter: brightness(1.08); }
+  100% { opacity: 1; transform: perspective(1400px) rotateY(0deg) scale(1); filter: brightness(1); }
+}
+@keyframes tr-diagonal-slash-in {
+  0% { clip-path: polygon(0 0, 0 0, -25% 100%, -25% 100%); transform: translateX(-3%) scale(1.03); filter: brightness(1.22); }
+  60% { filter: brightness(1.06); }
+  100% { clip-path: polygon(0 0, 125% 0, 100% 100%, 0 100%); transform: translateX(0) scale(1); filter: brightness(1); }
 }
 
 .tr-speed-group {
@@ -2407,6 +2431,12 @@ body:has(.present-mode) {
 .tr-card.is-selected .tr-mini-wipe-right { animation: tr-wipe-right-in 1s ease infinite alternate; }
 .tr-card:hover .tr-mini-blur-fade,
 .tr-card.is-selected .tr-mini-blur-fade { animation: tr-blur-in 1s ease infinite alternate; }
+.tr-card:hover .tr-mini-iris-bloom,
+.tr-card.is-selected .tr-mini-iris-bloom { animation: tr-iris-bloom-in 1.1s ease infinite alternate; }
+.tr-card:hover .tr-mini-flip-3d,
+.tr-card.is-selected .tr-mini-flip-3d { animation: tr-flip-3d-in 1.1s ease infinite alternate; }
+.tr-card:hover .tr-mini-diagonal-slash,
+.tr-card.is-selected .tr-mini-diagonal-slash { animation: tr-diagonal-slash-in 1s ease infinite alternate; }
 
 .tr-card-check {
   display: inline-flex;
