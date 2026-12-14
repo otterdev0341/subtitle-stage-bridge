@@ -1421,11 +1421,17 @@
 }
 
 .relay-stage-caption-dock {
+  position: relative;
+  z-index: 30;
   flex: 0 0 auto;
   padding: 0.8% 2.5% 1.6%;
   display: flex;
   justify-content: center;
   align-items: center;
+}
+
+.control-caption {
+  z-index: 30;
 }
 
 .relay-stage-caption-dock .control-caption {

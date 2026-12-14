@@ -89,8 +89,8 @@ export function useTypewriterReveal(
       setTyping(false);
       return;
     }
-    // Show first word immediately on a new segment so the box never appears empty.
-    if (isNewSegment && stops.length > 0) {
+    // Show first word immediately on a new segment or fresh mount so the box never appears empty.
+    if ((isNewSegment || !shownRef.current) && stops.length > 0) {
       from = stops.shift()!;
     }
     shownRef.current = text.slice(0, from);

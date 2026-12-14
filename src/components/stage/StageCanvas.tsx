@@ -234,8 +234,9 @@ export function StageCanvas({
   const guides = editable && !shown && !layout.blackout;
   const ghostClip = `polygon(evenodd, 0% 0%, 100% 0%, 100% 100%, 0% 100%, 0% 0%, ${selected.x}% ${selected.y}%, ${selected.x}% ${selected.y + selected.height}%, ${selected.x + selected.width}% ${selected.y + selected.height}%, ${selected.x + selected.width}% ${selected.y}%, ${selected.x}% ${selected.y}%)`;
   const names: LayerName[] = SOURCES.map((s) => s.id);
-  const showCaptions = holdTarget !== "stage" && !layout.blackout;
-  const dockCaptions = !editable && showCaptions && !!layout.captions && captionIsVisible(layout.captions);
+  const showCaptions = !layout.blackout;
+  const hasVisibleCaption = !!layout.captions && captionIsVisible(layout.captions);
+  const dockCaptions = !editable && showCaptions && hasVisibleCaption;
 
   const stageLayers = (
     <>
@@ -347,6 +348,32 @@ export function StageCanvas({
     </>
   );
 
+  const stageHoldOverlay = (
+    <>
+      {prevShown && prevShown.target === "stage" && shown && shown.target === "stage" && (
+        <div className="relay-stage-hold-full" aria-hidden="true">
+          <HoldSlide
+            id={prevShown.id}
+            texts={layout.holdTexts}
+            image={prevShown.customImage ?? layout.holdImages?.[prevShown.id]}
+          />
+        </div>
+      )}
+      {holdTarget === "stage" && shown && (
+        <div
+          key={`${shown.kvId ?? shown.id}-${shown.customImage ?? ""}`}
+          className={`relay-stage-hold-full ${animClass}`}
+        >
+          <HoldSlide
+            id={shown.id}
+            texts={layout.holdTexts}
+            image={shown.customImage ?? layout.holdImages?.[shown.id]}
+          />
+        </div>
+      )}
+    </>
+  );
+
   return (
     <div ref={stageRef} className={`relay-stage-frame ${className ?? ""}`}>
       <div
@@ -371,6 +398,7 @@ export function StageCanvas({
                 style={{ aspectRatio: `${layout.aspect.w} / ${layout.aspect.h}` }}
               >
                 {stageLayers}
+                {stageHoldOverlay}
               </div>
             </div>
             <div className="relay-stage-caption-dock">
@@ -380,6 +408,7 @@ export function StageCanvas({
         ) : (
           <>
             {stageLayers}
+            {stageHoldOverlay}
             {showCaptions && <CaptionOverlay track={layout.captions} />}
           </>
         )}
@@ -412,27 +441,6 @@ export function StageCanvas({
                   onLostPointerCapture={end}
                 />
               ))}
-          </div>
-        )}
-        {prevShown && prevShown.target === "stage" && shown && shown.target === "stage" && (
-          <div className="relay-stage-hold-full" aria-hidden="true">
-            <HoldSlide
-              id={prevShown.id}
-              texts={layout.holdTexts}
-              image={prevShown.customImage ?? layout.holdImages?.[prevShown.id]}
-            />
-          </div>
-        )}
-        {holdTarget === "stage" && shown && (
-          <div
-            key={`${shown.kvId ?? shown.id}-${shown.customImage ?? ""}`}
-            className={`relay-stage-hold-full ${animClass}`}
-          >
-            <HoldSlide
-              id={shown.id}
-              texts={layout.holdTexts}
-              image={shown.customImage ?? layout.holdImages?.[shown.id]}
-            />
           </div>
         )}
         {layout.blackout && <div className="relay-blackout" />}
