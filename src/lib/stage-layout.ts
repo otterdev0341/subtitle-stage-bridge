@@ -46,6 +46,8 @@ export type StageLayout = {
   transitionMs?: number | undefined;
   /** Break-slide images by slide id, plus each deck's own standby image keyed by deck id. */
   holdImages?: Partial<Record<HoldSlideId | LayerName, string>>;
+  /** HTTPS KV image URLs to warm in browser cache on Presenter/Stage outputs for 0ms transitions. */
+  preloadImages?: string[] | undefined;
   /** Decks currently showing their standby image on LIVE instead of the incoming feed. */
   deckStandby?: Partial<Record<LayerName, boolean>>;
   arrangement?: Arrangement;

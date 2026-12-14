@@ -236,7 +236,22 @@ export function ControlRoom({
       /* persisted settings are optional */
     }
     setRestored(true);
-    setKvItems(loadKvLibrary(roomId, programRef.current.holdTexts, programRef.current.holdImages));
+    const loadedKvs = loadKvLibrary(
+      roomId,
+      programRef.current.holdTexts,
+      programRef.current.holdImages,
+    );
+    setKvItems(loadedKvs);
+    const preloadUrls = Array.from(
+      new Set(
+        loadedKvs.flatMap((item) =>
+          item.variants.map((v) => v.url).filter((u) => /^https?:\/\//i.test(u)),
+        ),
+      ),
+    );
+    if (preloadUrls.length) {
+      commit((current) => ({ ...current, preloadImages: preloadUrls }));
+    }
   }, [roomId, setDraft, commit, sync.ready]);
   useEffect(() => {
     if (!restored || !autoLive) return;
@@ -347,6 +362,14 @@ export function ControlRoom({
   const updateKvItems = (next: KvItem[]) => {
     setKvItems(next);
     saveKvLibrary(roomId, next);
+    const urls = Array.from(
+      new Set(
+        next.flatMap((item) =>
+          item.variants.map((v) => v.url).filter((u) => /^https?:\/\//i.test(u)),
+        ),
+      ),
+    );
+    commit((current) => ({ ...current, preloadImages: urls }));
     // Sync built-in wait/title/technical titles back to holdTexts so shortcuts 1–3 stay in sync.
     const builtIns = next.filter((item) => item.builtInHoldId);
     if (builtIns.length) {
