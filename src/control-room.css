@@ -2928,6 +2928,246 @@ body:has(.present-mode) {
   overflow-y: auto;
 }
 
+.control-dock-hover-panel {
+  width: 100%;
+  margin-bottom: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgb(255 255 255 / 14%);
+  animation: dock-hover-in 150ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes dock-hover-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.control-dock-hover-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.control-dock-hover-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.control-dock-hover-title strong {
+  font-size: 12px;
+  font-weight: 750;
+  color: #f4faf6;
+  white-space: nowrap;
+}
+
+.control-dock-hover-pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgb(109 209 150 / 18%);
+  border: 1px solid rgb(134 227 171 / 32%);
+  color: #b7f5cf;
+  font-size: 10.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.control-dock-hover-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+.control-dock-hover-action {
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid rgb(255 255 255 / 20%);
+  background: rgb(255 255 255 / 10%);
+  color: #f4faf6;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 140ms ease;
+}
+
+.control-dock-hover-action:hover {
+  background: rgb(255 255 255 / 20%);
+}
+
+.control-dock-hover-action.is-clear {
+  background: rgb(235 90 124 / 24%);
+  border-color: rgb(246 203 212 / 42%);
+  color: #ffe3ea;
+}
+
+.control-dock-hover-action.is-clear:hover {
+  background: rgb(235 90 124 / 38%);
+}
+
+.control-dock-hover-strip {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 10px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 2px 2px 6px;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(255 255 255 / 28%) transparent;
+}
+
+.control-dock-hover-strip::-webkit-scrollbar {
+  height: 5px;
+}
+
+.control-dock-hover-strip::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.control-dock-hover-strip::-webkit-scrollbar-thumb {
+  background: rgb(255 255 255 / 26%);
+  border-radius: 999px;
+}
+
+.control-dock-hover-card {
+  flex: 0 0 168px;
+  scroll-snap-align: start;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px;
+  border-radius: 14px;
+  border: 1px solid rgb(255 255 255 / 14%);
+  background: rgb(255 255 255 / 8%);
+  color: #f4faf6;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 140ms ease, border-color 140ms ease, background 140ms ease;
+}
+
+.control-dock-hover-card:hover:not(:disabled) {
+  transform: translateY(-2px);
+  border-color: rgb(246 203 212 / 55%);
+  background: rgb(255 255 255 / 14%);
+}
+
+.control-dock-hover-card.is-live {
+  border-color: #86e3ab;
+  background: linear-gradient(135deg, rgb(109 209 150 / 26%), rgb(246 203 212 / 18%));
+}
+
+.control-dock-hover-card:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.control-dock-hover-thumb {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #0d1d16;
+  display: grid;
+  place-items: center;
+}
+
+.control-dock-hover-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.control-dock-hover-thumb-text {
+  padding: 4px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  color: rgb(232 245 237 / 72%);
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.control-dock-hover-kbd {
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: rgb(8 20 15 / 78%);
+  border: 1px solid rgb(255 255 255 / 22%);
+  color: #f4faf6;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.4;
+}
+
+.control-dock-hover-go {
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgb(8 20 15 / 80%);
+  border: 1px solid rgb(255 255 255 / 22%);
+  color: #e9f7ee;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+}
+
+.control-dock-hover-go.is-live {
+  background: #1d7a52;
+  border-color: #86e3ab;
+  color: #ffffff;
+}
+
+.control-dock-hover-go.is-off {
+  opacity: 0.72;
+}
+
+.control-dock-hover-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 0 2px;
+}
+
+.control-dock-hover-meta strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.control-dock-hover-meta small {
+  font-size: 10px;
+  color: rgb(224 240 231 / 72%);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .control-dock-subhead {
   display: flex;
   align-items: center;

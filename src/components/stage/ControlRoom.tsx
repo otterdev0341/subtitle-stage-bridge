@@ -122,11 +122,47 @@ export function ControlRoom({
   const [inviteOpen, setInviteOpen] = useState(false);
   const [miniLiveOpen, setMiniLiveOpen] = useState(true);
   const [dockExpanded, setDockExpanded] = useState(false);
+  const [hoverDockPanel, setHoverDockPanel] = useState<"decks" | "kv" | null>(null);
+  const hoverCloseTimer = useRef<number | null>(null);
+  const openHoverPanel = useCallback((panel: "decks" | "kv") => {
+    if (hoverCloseTimer.current) {
+      window.clearTimeout(hoverCloseTimer.current);
+      hoverCloseTimer.current = null;
+    }
+    setHoverDockPanel(panel);
+  }, []);
+  const cancelCloseHoverPanel = useCallback(() => {
+    if (hoverCloseTimer.current) {
+      window.clearTimeout(hoverCloseTimer.current);
+      hoverCloseTimer.current = null;
+    }
+  }, []);
+  const scheduleCloseHoverPanel = useCallback(() => {
+    if (hoverCloseTimer.current) window.clearTimeout(hoverCloseTimer.current);
+    hoverCloseTimer.current = window.setTimeout(() => {
+      setHoverDockPanel(null);
+      hoverCloseTimer.current = null;
+    }, 180);
+  }, []);
+  const closeHoverPanelNow = useCallback(() => {
+    if (hoverCloseTimer.current) {
+      window.clearTimeout(hoverCloseTimer.current);
+      hoverCloseTimer.current = null;
+    }
+    setHoverDockPanel(null);
+  }, []);
+  useEffect(
+    () => () => {
+      if (hoverCloseTimer.current) window.clearTimeout(hoverCloseTimer.current);
+    },
+    [],
+  );
   const switchTab = useCallback((next: string) => {
     setTab(next);
     setDockExpanded(false);
+    closeHoverPanelNow();
     window.scrollTo({ top: 0, behavior: "smooth" });
-  }, []);
+  }, [closeHoverPanelNow]);
   const [dockTab, setDockTab] = useState<"live" | "deck" | "kv" | "transition">("live");
   const [mode, setMode] = useState<StageEditMode>("mask");
   const [autoLive, setAutoLive] = useState(false);
@@ -1857,14 +1893,179 @@ export function ControlRoom({
               </div>
             )}
 
+            {!dockExpanded && hoverDockPanel && (
+              <div
+                className="control-dock-hover-panel"
+                role="region"
+                aria-label={hoverDockPanel === "kv" ? "ส่ง KV ขึ้น LIVE ด่วน" : "ส่ง Deck ขึ้น LIVE ด่วน"}
+                onMouseEnter={cancelCloseHoverPanel}
+                onMouseLeave={scheduleCloseHoverPanel}
+              >
+                <div className="control-dock-hover-head">
+                  <div className="control-dock-hover-title">
+                    <strong>
+                      {hoverDockPanel === "kv"
+                        ? `KV · กดเพื่อส่งขึ้น LIVE ทันที (${kvItems.length})`
+                        : `Decks (1–7) · กดเพื่อสลับขึ้น LIVE ทันที`}
+                    </strong>
+                    {hoverDockPanel === "decks" && (
+                      <span className="control-dock-hover-pill">
+                        Online {SOURCES.filter((s) => streams[s.id]).length} / {SOURCES.length}
+                      </span>
+                    )}
+                    {hoverDockPanel === "kv" && primaryKvAspect && (
+                      <span className="control-dock-hover-pill">Primary: {primaryKvAspect}</span>
+                    )}
+                  </div>
+                  <div className="control-dock-hover-actions">
+                    {hoverDockPanel === "kv" && program.hold && (
+                      <button
+                        type="button"
+                        className="control-dock-hover-action is-clear"
+                        onClick={clearKvLive}
+                      >
+                        กลับภาพสด
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="control-dock-hover-action"
+                      onClick={() => switchTab(hoverDockPanel === "kv" ? "hold" : "sources")}
+                    >
+                      เปิดหน้า {hoverDockPanel === "kv" ? "KV" : "Decks"}
+                    </button>
+                  </div>
+                </div>
+
+                <div
+                  className="control-dock-hover-strip"
+                  onWheel={(e) => {
+                    const el = e.currentTarget;
+                    if (el.scrollWidth > el.clientWidth && Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+                      el.scrollLeft += e.deltaY;
+                      e.preventDefault();
+                    }
+                  }}
+                >
+                  {hoverDockPanel === "kv"
+                    ? sortKvItems(kvItems).map((item, idx) => {
+                        const variant = activeKvVariant(item);
+                        const isLive =
+                          program.hold?.kvId === item.id ||
+                          (!program.hold?.kvId && program.hold?.id === item.builtInHoldId);
+                        const shortcut =
+                          item.builtInHoldId === "wait"
+                            ? "1"
+                            : item.builtInHoldId === "title"
+                              ? "2"
+                              : item.builtInHoldId === "technical"
+                                ? "3"
+                                : `#${idx + 1}`;
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            className={`control-dock-hover-card${isLive ? " is-live" : ""}`}
+                            onClick={() => (isLive ? clearKvLive() : fireKvLive(item, variant))}
+                          >
+                            <div className="control-dock-hover-thumb">
+                              {variant ? (
+                                <img src={variant.url} alt={item.title} />
+                              ) : (
+                                <span className="control-dock-hover-thumb-text">{item.title}</span>
+                              )}
+                              <kbd className="control-dock-hover-kbd">{shortcut}</kbd>
+                              <span className={`control-dock-hover-go${isLive ? " is-live" : ""}`}>
+                                {isLive ? "● LIVE" : "GO LIVE"}
+                              </span>
+                            </div>
+                            <div className="control-dock-hover-meta">
+                              <strong>
+                                {item.pinned ? "📌 " : ""}
+                                {item.title}
+                              </strong>
+                              <small>
+                                {variant ? resolutionBadge(variant) : item.note || "สไลด์ข้อความ"}
+                              </small>
+                            </div>
+                          </button>
+                        );
+                      })
+                    : SOURCES.map((s, idx) => {
+                        const online = !!streams[s.id];
+                        const hasSignal = hasDeckSignal(s.id);
+                        const liveNow = isDeckLiveNow(s.id);
+                        const deckKey = ["P", "H", "C", "D", "E", "G", "J"][idx] ?? "";
+                        return (
+                          <button
+                            key={s.id}
+                            type="button"
+                            disabled={!hasSignal && !liveNow}
+                            className={`control-dock-hover-card is-deck${liveNow ? " is-live" : ""}${online ? " is-online" : ""}`}
+                            onClick={() => (liveNow ? hideDeckLive(s.id) : showDeckLive(s.id))}
+                          >
+                            <div className="control-dock-hover-thumb">
+                              {online ? (
+                                <CroppedVideo stream={streams[s.id]!} />
+                              ) : draft.holdImages?.[s.id] ? (
+                                <img
+                                  src={draft.holdImages[s.id]}
+                                  alt={`ภาพพักจอ ${deckLabel(s.id)}`}
+                                />
+                              ) : (
+                                <span className="control-dock-hover-thumb-text">Offline</span>
+                              )}
+                              <kbd className="control-dock-hover-kbd">{deckKey}</kbd>
+                              <span
+                                className={`control-dock-hover-go${liveNow ? " is-live" : hasSignal ? "" : " is-off"}`}
+                              >
+                                {liveNow ? "● LIVE" : hasSignal ? "GO LIVE" : "รอสัญญาณ"}
+                              </span>
+                            </div>
+                            <div className="control-dock-hover-meta">
+                              <strong>
+                                <span
+                                  className={`control-source-dot${online ? " is-online" : ""}`}
+                                />
+                                {sourceTitle(s.id, draft.layers[s.id].name)}
+                              </strong>
+                              <small>{online ? "Online · กดเพื่อสลับขึ้น LIVE" : "ยังไม่มีสัญญาณภาพ"}</small>
+                            </div>
+                          </button>
+                        );
+                      })}
+                </div>
+              </div>
+            )}
+
             <div className="control-dock-header">
               <TabsList className="control-dock-nav" aria-label="งานควบคุมเวที">
-                <TabsTrigger value="live">Live</TabsTrigger>
-                <TabsTrigger value="sources">Decks</TabsTrigger>
-                <TabsTrigger value="hold">KV</TabsTrigger>
-                <TabsTrigger value="transition">Transition</TabsTrigger>
-                <TabsTrigger value="translate">แปลสด &amp; เสียง</TabsTrigger>
-                <TabsTrigger value="stage">จัดเวที</TabsTrigger>
+                <TabsTrigger value="live" onMouseEnter={closeHoverPanelNow}>
+                  Live
+                </TabsTrigger>
+                <TabsTrigger
+                  value="sources"
+                  onMouseEnter={() => openHoverPanel("decks")}
+                  onMouseLeave={scheduleCloseHoverPanel}
+                >
+                  Decks
+                </TabsTrigger>
+                <TabsTrigger
+                  value="hold"
+                  onMouseEnter={() => openHoverPanel("kv")}
+                  onMouseLeave={scheduleCloseHoverPanel}
+                >
+                  KV
+                </TabsTrigger>
+                <TabsTrigger value="transition" onMouseEnter={closeHoverPanelNow}>
+                  Transition
+                </TabsTrigger>
+                <TabsTrigger value="translate" onMouseEnter={closeHoverPanelNow}>
+                  แปลสด &amp; เสียง
+                </TabsTrigger>
+                <TabsTrigger value="stage" onMouseEnter={closeHoverPanelNow}>
+                  จัดเวที
+                </TabsTrigger>
               </TabsList>
 
               <div className="control-dock-quick">
@@ -1913,7 +2114,7 @@ export function ControlRoom({
 
       {tab !== "live" && (
         <aside
-          className={`mini-live-pip${miniLiveOpen ? " is-open" : " is-min"}${dockExpanded ? " is-dock-open" : ""}`}
+          className={`mini-live-pip${miniLiveOpen ? " is-open" : " is-min"}${dockExpanded || hoverDockPanel ? " is-dock-open" : ""}`}
           aria-label="หน้าต่างพรีวิว Program LIVE"
         >
           {miniLiveOpen ? (
