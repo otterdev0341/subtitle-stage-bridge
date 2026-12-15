@@ -32,7 +32,9 @@ export function RemoteStation({ roomId, role }: { roomId: string; role: SourceId
   const [copied, setCopied] = useState(false);
   const { connected, participants, error, start, stop } = useBroadcastSession(roomId);
   const pipelineRef = useRef<CropPipeline | null>(null);
+  const directStreamRef = useRef<MediaStream | null>(null);
   const rawStreamRef = useRef<MediaStream | null>(null);
+  const [directMode, setDirectMode] = useState(false);
   const [crop, setCrop] = useState<CropRect>(FULL_CROP);
   const [shape, setShape] = useState<CropShape>("full");
   const [paused, setPaused] = useState(false);
@@ -71,18 +73,31 @@ export function RemoteStation({ roomId, role }: { roomId: string; role: SourceId
   const changePaused = (p: boolean) => {
     setPaused(p);
     if (pipelineRef.current) pipelineRef.current.paused = p;
+    if (directStreamRef.current) {
+      for (const track of directStreamRef.current.getVideoTracks()) {
+        track.enabled = !p;
+      }
+    }
   };
   useEffect(() => {
     if (!stream) return undefined;
     const t = window.setInterval(() => {
-      const o = pipelineRef.current?.outSize;
-      if (o) setOutSize((c) => (c.w === o.w && c.h === o.h ? c : { ...o }));
+      if (pipelineRef.current?.outSize) {
+        const o = pipelineRef.current.outSize;
+        setOutSize((c) => (c.w === o.w && c.h === o.h ? c : { ...o }));
+      } else if (directStreamRef.current) {
+        const s = directStreamRef.current.getVideoTracks()[0]?.getSettings();
+        if (s?.width && s?.height) {
+          setOutSize((c) => (c.w === s.width && c.h === s.height ? c : { w: s.width!, h: s.height! }));
+        }
+      }
     }, 500);
     return () => window.clearInterval(t);
   }, [stream]);
   useEffect(
     () => () => {
       pipelineRef.current?.stop();
+      directStreamRef.current?.getTracks().forEach((t) => t.stop());
       rawStreamRef.current?.getTracks().forEach((t) => t.stop());
     },
     [],
@@ -135,27 +150,67 @@ export function RemoteStation({ roomId, role }: { roomId: string; role: SourceId
     setStarting(true);
     setSenderError("");
     try {
-      changeCrop(normalizeCrop(draftCrop), draftShape);
-      if (!sending) {
-        const pipeline = new CropPipeline(stream, normalizeCrop(draftCrop));
-        pipeline.paused = paused;
-        pipelineRef.current = pipeline;
-        await start(role, pipeline.stream);
-        if (
-          !mounted.current ||
-          rawStreamRef.current !== stream ||
-          pipelineRef.current !== pipeline
-        ) {
-          pipeline.stop();
-          return;
+      const normalized = normalizeCrop(draftCrop);
+      const isFull =
+        normalized.w >= 99.5 && normalized.h >= 99.5 && normalized.x <= 0.5 && normalized.y <= 0.5;
+      changeCrop(normalized, draftShape);
+
+      const needsModeSwitch = sending && isFull !== directMode;
+      if (needsModeSwitch) {
+        stop();
+        pipelineRef.current?.stop();
+        pipelineRef.current = null;
+        directStreamRef.current?.getTracks().forEach((t) => t.stop());
+        directStreamRef.current = null;
+        setSending(false);
+      }
+
+      if (!sending || needsModeSwitch) {
+        if (isFull) {
+          // Direct Raw Stream: bypass canvas re-encoding when sending 100% full screen/window.
+          const rawTrack = stream.getVideoTracks()[0];
+          const clonedTrack = rawTrack?.clone ? rawTrack.clone() : rawTrack;
+          const outbound = clonedTrack ? new MediaStream([clonedTrack]) : stream;
+          if (paused) {
+            for (const track of outbound.getVideoTracks()) track.enabled = false;
+          }
+          directStreamRef.current = outbound;
+          setDirectMode(true);
+          await start(role, outbound);
+          if (
+            !mounted.current ||
+            rawStreamRef.current !== stream ||
+            directStreamRef.current !== outbound
+          ) {
+            outbound.getTracks().forEach((t) => t.stop());
+            return;
+          }
+          setSending(true);
+        } else {
+          const pipeline = new CropPipeline(stream, normalized);
+          pipeline.paused = paused;
+          pipelineRef.current = pipeline;
+          setDirectMode(false);
+          await start(role, pipeline.stream);
+          if (
+            !mounted.current ||
+            rawStreamRef.current !== stream ||
+            pipelineRef.current !== pipeline
+          ) {
+            pipeline.stop();
+            return;
+          }
+          setSending(true);
         }
-        setSending(true);
       }
       setEditingCrop(false);
     } catch {
       pipelineRef.current?.stop();
       pipelineRef.current = null;
+      directStreamRef.current?.getTracks().forEach((t) => t.stop());
+      directStreamRef.current = null;
       setSending(false);
+      setDirectMode(false);
       setSenderError("เริ่มส่งภาพไม่สำเร็จ กรุณาลองอีกครั้ง");
     } finally {
       setStarting(false);
@@ -166,10 +221,13 @@ export function RemoteStation({ roomId, role }: { roomId: string; role: SourceId
     stop();
     pipelineRef.current?.stop();
     pipelineRef.current = null;
+    directStreamRef.current?.getTracks().forEach((t) => t.stop());
+    directStreamRef.current = null;
     stream?.getTracks().forEach((t) => t.stop());
     rawStreamRef.current = null;
     setStream(null);
     setSending(false);
+    setDirectMode(false);
   };
 
   const copyInvite = async () => {

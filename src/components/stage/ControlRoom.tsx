@@ -4,7 +4,10 @@ import {
   Captions,
   CaptionsOff,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   ChevronUp,
+  Code2,
   Copy,
   ExternalLink,
   Eye,
@@ -18,7 +21,9 @@ import {
   PanelTop,
   Play,
   Power,
+  RotateCcw,
   Square,
+  Upload,
   Volume2,
   VolumeX,
   X,
@@ -91,6 +96,14 @@ import { useRoomWallet } from "@/hooks/use-room-wallet";
 import { WalletBadge } from "@/components/present/WalletBadge";
 import { KvLibraryPanel } from "./KvLibraryPanel";
 import { TransitionPanel } from "./TransitionPanel";
+import { HtmlArtifactFrame } from "./HtmlArtifactFrame";
+import {
+  MAX_HTML_ARTIFACT_BYTES,
+  loadSavedHtmlArtifact,
+  saveHtmlArtifact,
+  type HtmlArtifactEvent,
+  type HtmlArtifactState,
+} from "@/lib/html-artifact";
 import { MicInvite } from "@/components/station/MicInvite";
 import {
   activeKvVariant,
@@ -184,6 +197,11 @@ export function ControlRoom({
   const [templateName, setTemplateName] = useState("");
   const [kvItems, setKvItems] = useState<KvItem[]>([]);
   const [primaryKvAspect, setPrimaryKvAspect] = useState<string | null>(null);
+  const [htmlArtifact, setHtmlArtifact] = useState<HtmlArtifactState | null>(null);
+  const [htmlPasteOpen, setHtmlPasteOpen] = useState(false);
+  const [htmlPasteDraft, setHtmlPasteDraft] = useState("");
+  const htmlSeqRef = useRef(0);
+  const htmlCmdRef = useRef<((ev: Omit<HtmlArtifactEvent, "seq">) => void) | null>(null);
   const [uploading, setUploading] = useState(false);
   const workspace = useRef<HTMLDivElement | null>(null);
   const commit = useCallback((action: SetStateAction<StageLayout>) => {
@@ -242,6 +260,7 @@ export function ControlRoom({
     if (!sync.ready) return;
     setTemplates(loadTemplates(localStorage));
     setPrimaryKvAspect(sync.remotePrimaryKvAspect ?? loadPrimaryKvAspect(roomId));
+    setHtmlArtifact(loadSavedHtmlArtifact(roomId));
     try {
       const holdTexts = JSON.parse(localStorage.getItem(HOLD_KEY) ?? "null");
       const holdImages = JSON.parse(localStorage.getItem(HOLD_IMG_KEY) ?? "null");
@@ -511,8 +530,121 @@ export function ControlRoom({
       );
       return;
     }
-    commit((current) => showOnlyDeck(current, id));
+    commit((current) => ({
+      ...showOnlyDeck(current, id),
+      ...(current.htmlArtifact ? { htmlArtifact: { ...current.htmlArtifact, live: false } } : {}),
+    }));
     setNotice(`สลับเป็น ${sourceTitle(id, draft.layers[id].name)} บนจอ LIVE แล้ว`);
+  };
+  const loadHtmlArtifactFile = async (file: File | undefined) => {
+    if (!file) return;
+    const text = await file.text();
+    if (!text.trim()) {
+      setNotice("ไฟล์ HTML ว่างเปล่า");
+      return;
+    }
+    if (new Blob([text]).size > MAX_HTML_ARTIFACT_BYTES) {
+      setNotice("ไฟล์ HTML ใหญ่เกิน 400 KB (แนะนำให้แยกไฟล์ภาพออกหรือลดขนาดโค้ด)");
+      return;
+    }
+    const next: HtmlArtifactState = {
+      id: crypto.randomUUID(),
+      title: file.name.replace(/\.html?$/i, "") || "HTML Artifact",
+      html: text,
+      live: !!program.htmlArtifact?.live,
+      eventLog: [],
+    };
+    htmlSeqRef.current = 0;
+    setHtmlArtifact(next);
+    saveHtmlArtifact(roomId, next);
+    if (next.live) {
+      commit((current) => ({ ...current, hold: null, blackout: false, htmlArtifact: next }));
+    }
+    setNotice(`โหลด HTML Artifact "${next.title}" แล้ว — กด "ส่ง HTML ขึ้น LIVE" ได้ทันที`);
+  };
+  const applyPastedHtmlArtifact = () => {
+    const text = htmlPasteDraft.trim();
+    if (!text) return;
+    if (new Blob([text]).size > MAX_HTML_ARTIFACT_BYTES) {
+      setNotice("โค้ด HTML ใหญ่เกิน 400 KB");
+      return;
+    }
+    const next: HtmlArtifactState = {
+      id: crypto.randomUUID(),
+      title: "Claude Artifact (HTML)",
+      html: text,
+      live: !!program.htmlArtifact?.live,
+      eventLog: [],
+    };
+    htmlSeqRef.current = 0;
+    setHtmlArtifact(next);
+    saveHtmlArtifact(roomId, next);
+    setHtmlPasteOpen(false);
+    setHtmlPasteDraft("");
+    if (next.live) {
+      commit((current) => ({ ...current, hold: null, blackout: false, htmlArtifact: next }));
+    }
+    setNotice("นำเข้าโค้ด HTML Artifact แล้ว — กด \"ส่ง HTML ขึ้น LIVE\" ได้ทันที");
+  };
+  const toggleHtmlArtifactLive = () => {
+    if (!htmlArtifact) return;
+    const nextLive = !program.htmlArtifact?.live;
+    const nextState: HtmlArtifactState = { ...htmlArtifact, live: nextLive };
+    setHtmlArtifact(nextState);
+    commit((current) => ({
+      ...current,
+      ...(nextLive ? { hold: null, blackout: false } : {}),
+      htmlArtifact: nextState,
+    }));
+    setNotice(
+      nextLive
+        ? `ส่ง HTML Artifact "${htmlArtifact.title}" ขึ้นจอ LIVE แล้ว (เปลี่ยนหน้าตรงนี้ จอ Presenter เปลี่ยนตามทันที)`
+        : "ปิด HTML Artifact บนจอ LIVE แล้ว",
+    );
+  };
+  const emitHtmlArtifactEvent = (ev: Omit<HtmlArtifactEvent, "seq">) => {
+    const seq = ++htmlSeqRef.current;
+    const stamped = { ...ev, seq } as HtmlArtifactEvent;
+    setHtmlArtifact((prev) => {
+      if (!prev) return prev;
+      const baseLog = prev.eventLog ?? [];
+      const nextLog =
+        stamped.type === "scroll" && baseLog[baseLog.length - 1]?.type === "scroll"
+          ? [...baseLog.slice(0, -1), stamped]
+          : [...baseLog, stamped].slice(-40);
+      const updated: HtmlArtifactState = {
+        ...prev,
+        lastEvent: stamped,
+        eventLog: nextLog,
+      };
+      if (programRef.current.htmlArtifact?.live) {
+        commit((current) => ({
+          ...current,
+          htmlArtifact: { ...updated, live: true },
+        }));
+      }
+      return updated;
+    });
+  };
+  const sendHtmlNavKey = (key: string) => {
+    const ev: Omit<HtmlArtifactEvent, "seq"> = { type: "key", key, code: key };
+    htmlCmdRef.current?.(ev);
+    emitHtmlArtifactEvent(ev);
+  };
+  const resetHtmlArtifactSlide = () => {
+    if (!htmlArtifact) return;
+    const reset: HtmlArtifactState = {
+      ...htmlArtifact,
+      id: crypto.randomUUID(),
+      lastEvent: undefined,
+      eventLog: [],
+    };
+    htmlSeqRef.current = 0;
+    setHtmlArtifact(reset);
+    if (program.htmlArtifact?.live) {
+      commit((current) => ({ ...current, htmlArtifact: { ...reset, live: true } }));
+    }
+    setNotice("รีเซ็ต HTML Artifact กลับไปหน้าแรกแล้ว");
   };
   const hideDeckLive = (id: SourceId) => {
     commit((current) => ({
@@ -1181,6 +1313,146 @@ export function ControlRoom({
             })()}
           </TabsContent>
           <TabsContent value="sources">
+            <section className="control-card html-artifact-card mb-4">
+              <div className="control-section-heading mb-3">
+                <div>
+                  <h2>
+                    <Code2 size={17} className="inline mr-1.5" />
+                    HTML / Claude Artifact Sync Deck
+                  </h2>
+                  <p className="control-muted">
+                    อัปโหลดไฟล์ .html หรือวางโค้ดจาก Claude Artifact เพื่อเรนเดอร์คมชัดบน Presenter — คลิกหรือกดลูกศรเปลี่ยนหน้าตรงนี้ จอ Presenter เปลี่ยนตามทันที
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <label className="control-file-button">
+                    <Upload size={14} className="mr-1.5" />
+                    อัปโหลดไฟล์ .html
+                    <input
+                      type="file"
+                      accept=".html,.htm,text/html"
+                      onChange={(e) => {
+                        void loadHtmlArtifactFile(e.target.files?.[0]);
+                        e.target.value = "";
+                      }}
+                    />
+                  </label>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setHtmlPasteOpen((v) => !v)}
+                  >
+                    <Code2 size={14} /> {htmlPasteOpen ? "ปิดช่องวางโค้ด" : "วางโค้ด HTML"}
+                  </Button>
+                  {htmlArtifact && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={program.htmlArtifact?.live ? "destructive" : "default"}
+                      onClick={toggleHtmlArtifactLive}
+                    >
+                      {program.htmlArtifact?.live ? "● กำลัง LIVE · กดเพื่อปิด" : "ส่ง HTML ขึ้น LIVE"}
+                    </Button>
+                  )}
+                </div>
+              </div>
+
+              {htmlPasteOpen && (
+                <div className="html-artifact-paste">
+                  <textarea
+                    rows={5}
+                    placeholder="วางโค้ด HTML จาก Claude Artifact ที่นี่ (<!DOCTYPE html>...)"
+                    value={htmlPasteDraft}
+                    onChange={(e) => setHtmlPasteDraft(e.target.value)}
+                  />
+                  <div className="flex items-center justify-end gap-2 mt-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => setHtmlPasteOpen(false)}
+                    >
+                      ยกเลิก
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={!htmlPasteDraft.trim()}
+                      onClick={applyPastedHtmlArtifact}
+                    >
+                      นำเข้า HTML
+                    </Button>
+                  </div>
+                </div>
+              )}
+
+              {htmlArtifact && (
+                <div className="html-artifact-controller">
+                  <div className="html-artifact-bar">
+                    <span className="html-artifact-name">
+                      <span
+                        className={`control-source-dot${program.htmlArtifact?.live ? " is-online" : ""}`}
+                      />
+                      <strong>{htmlArtifact.title}</strong>
+                      <small className="control-muted">
+                        {program.htmlArtifact?.live
+                          ? "กำลังซิงก์สดกับ Presenter"
+                          : "พร้อมส่งขึ้น LIVE"}
+                      </small>
+                    </span>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => sendHtmlNavKey("ArrowLeft")}
+                      >
+                        <ChevronLeft size={14} /> ก่อนหน้า
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => sendHtmlNavKey("ArrowRight")}
+                      >
+                        ถัดไป <ChevronRight size={14} />
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        onClick={resetHtmlArtifactSlide}
+                        title="กลับไปหน้าแรกของ Artifact"
+                      >
+                        <RotateCcw size={13} /> หน้าแรก
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => {
+                          setHtmlArtifact(null);
+                          saveHtmlArtifact(roomId, null);
+                          commit((current) => ({ ...current, htmlArtifact: null }));
+                        }}
+                      >
+                        <X size={13} /> ลบ
+                      </Button>
+                    </div>
+                  </div>
+                  <div className="html-artifact-stage">
+                    <HtmlArtifactFrame
+                      mode="controller"
+                      artifact={htmlArtifact}
+                      onEvent={emitHtmlArtifactEvent}
+                      commandRef={htmlCmdRef}
+                    />
+                  </div>
+                </div>
+              )}
+            </section>
+
             <div className="decks-split-layout">
               <section className="control-card">
                 <div className="control-section-heading mb-3">

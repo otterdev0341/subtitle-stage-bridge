@@ -2,6 +2,7 @@ import { SOURCES, sourceTitle } from "@/lib/sources";
 import { captionIsVisible, defaultCaption } from "@/lib/captions";
 import { ensureKvImageLoaded, isKvImageReady } from "@/lib/kv-preload";
 import { CaptionOverlay } from "./CaptionOverlay";
+import { HtmlArtifactFrame } from "./HtmlArtifactFrame";
 import * as React from "react";
 import { useEffect, useRef, useState } from "react";
 import { FileVideo2, Languages, Move } from "lucide-react";
@@ -373,6 +374,11 @@ export function StageCanvas({
           </div>
         );
       })}
+      {!editable && layout.htmlArtifact?.live && layout.htmlArtifact.html && (
+        <div className="relay-html-artifact-layer">
+          <HtmlArtifactFrame mode="receiver" artifact={layout.htmlArtifact} />
+        </div>
+      )}
     </>
   );
 

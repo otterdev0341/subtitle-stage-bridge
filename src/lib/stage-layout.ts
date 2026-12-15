@@ -55,6 +55,8 @@ export type StageLayout = {
   splitSwap?: boolean;
   blackout?: boolean;
   quickSlots?: StageTemplate[];
+  /** Synced HTML / Claude Artifact deck rendered natively on Presenter. */
+  htmlArtifact?: import("./html-artifact").HtmlArtifactState | null | undefined;
 };
 export type Arrangement = "overlay" | "stack" | "side";
 export type Region = { x: number; y: number; width: number; height: number };
