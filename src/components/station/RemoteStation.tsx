@@ -95,7 +95,9 @@ export function RemoteStation({ roomId, role }: { roomId: string; role: SourceId
       const nextStream = await navigator.mediaDevices.getDisplayMedia({
         video: { frameRate: 30 },
         audio: false,
-      });
+        surfaceSwitching: "include",
+        selfBrowserSurface: "exclude",
+      } as DisplayMediaStreamOptions);
       if (!mounted.current) {
         nextStream.getTracks().forEach((track) => track.stop());
         return;
