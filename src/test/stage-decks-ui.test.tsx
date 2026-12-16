@@ -14,11 +14,13 @@ vi.mock("@tanstack/react-router", () => ({
 vi.mock("@/components/AccountMenu", () => ({ AccountMenu: () => <span>บัญชี</span> }));
 vi.mock("@/components/present/WalletBadge", () => ({ WalletBadge: () => <span>wallet</span> }));
 vi.mock("@/components/stage/GuestAccessPanel", () => ({ GuestAccessPanel: () => null }));
-const translation = vi.fn((_props: {
-  onTranslationStart: () => void;
-  onTranslationEnd: () => void;
-  onPublish: (source: string, text: string) => void;
-}) => null);
+const translation = vi.fn(
+  (_props: {
+    onTranslationStart: () => void;
+    onTranslationEnd: () => void;
+    onPublish: (source: string, text: string) => void;
+  }) => null,
+);
 vi.mock("@/components/stage/GeminiDock", () => ({
   GeminiDock: (props: Parameters<typeof translation>[0]) => translation(props),
 }));
@@ -33,6 +35,7 @@ vi.mock("@/lib/account-sync", () => ({
     translation: { source: "th", target: "en", glossary: "" },
     saveTranslation: () => {},
     saveState: () => {},
+    saveKvNow: async () => {},
   }),
 }));
 const sendLayout = vi.fn();
@@ -72,7 +75,11 @@ it("broadcasts the reserved subtitle area before speech and keeps it after trans
   const sequence = track().sequence;
   expect(track()).toMatchObject({ liveTranslation: true, expiresAt: null });
   act(() => dock().onTranslationEnd());
-  expect(track()).toMatchObject({ liveTranslation: false, reserveSpace: true, sequence: sequence + 1 });
+  expect(track()).toMatchObject({
+    liveTranslation: false,
+    reserveSpace: true,
+    sequence: sequence + 1,
+  });
   expect(strip()).toBe(reserved);
   expect(JSON.parse(sessionStorage.getItem("relay-program-" + roomId)!).captions).toEqual(track());
   fireEvent.mouseDown(screen.getByRole("tab", { name: "Translation" }));
@@ -337,4 +344,100 @@ it("previews fill, color and opacity locally and applies them to both clock plac
   fireEvent.click(panel.getByLabelText("เติมพื้นหลัง"));
   click("ใช้สีนี้");
   expect(sendLayout.mock.calls.at(-1)![0].timer.appearance.fill).toBe(false);
+});
+
+it("keeps Live compact and places manual actions with the relevant Deck and Translation", () => {
+  const { container } = render(<ControlRoom roomId="compact" />);
+  expect(container.querySelector(".control-summary")).not.toHaveTextContent("ตรงกับ Program");
+  expect(screen.queryByRole("button", { name: "ปิดไมค์ Dock" })).toBeNull();
+  expect(screen.getByRole("button", { name: /TAKE/ })).toBeVisible();
+  expect(screen.getByRole("checkbox", { name: "Auto-Live" })).toBeVisible();
+  expect(
+    container.querySelector(".control-monitor-grid")?.parentElement?.querySelector("details"),
+  ).toBeNull();
+  fireEvent.mouseDown(screen.getByRole("tab", { name: "Decks" }));
+  const deck = within(screen.getByRole("tablist", { name: /เลือก Deck 1 ถึง 7/ }));
+  fireEvent.mouseDown(deck.getByRole("tab", { name: "Deck 4" }));
+  const hold = screen.getByText("พัก Deck 4 ด้วยข้อความ");
+  fireEvent.click(hold);
+  fireEvent.click(within(hold.parentElement!).getAllByRole("button")[0]!);
+  expect(sendLayout.mock.calls.at(-1)![0].hold.target).toBe("source-d");
+  fireEvent.mouseDown(screen.getByRole("tab", { name: "Translation" }));
+  fireEvent.click(screen.getByText("พิมพ์ซับเองและตั้งค่าข้อความ"));
+  expect(screen.getByRole("button", { name: "ส่งซับขึ้น LIVE" })).toBeVisible();
+  expect(screen.getAllByRole("combobox", { name: "การเคลื่อนไหวคำแปล" })).toHaveLength(1);
+});
+
+it("tags old KV items, filters the dock and pins without changing the live picture", () => {
+  const items = ["Opening", "Break", "Closing"].map((title, id) => ({
+    id: "slide-" + id,
+    title,
+    category: "hold",
+    pinned: true,
+    variants: [],
+    updatedAt: id,
+    note: "",
+    subtitle: "",
+    ...(id === 1 ? { tags: ["บ่าย"] } : {}),
+  }));
+  localStorage.setItem("relay-kv-library-tags", JSON.stringify(items));
+  const { container } = render(<ControlRoom roomId="tags" />);
+  const kv = screen.getByRole("button", { name: "KV" });
+  const tray = () => within(screen.getByRole("region", { name: "ส่ง KV ขึ้น LIVE ด่วน" }));
+  fireEvent.click(kv);
+  fireEvent.click(tray().getByRole("button", { name: "ส่ง Closing ขึ้นจอ" }));
+  fireEvent.click(tray().getByRole("button", { name: "จัดการ KV" }));
+  const field = screen.getByLabelText("แท็ก Opening");
+  fireEvent.change(field, { target: { value: " #เช้า , บ่าย, เช้า, Keynote, keynote " } });
+  fireEvent.keyDown(field, { key: "Enter" });
+  expect(JSON.parse(localStorage.getItem("relay-kv-library-tags")!)[0].tags).toEqual([
+    "เช้า",
+    "บ่าย",
+    "Keynote",
+  ]);
+  fireEvent.click(screen.getByRole("button", { name: "ลบแท็ก Keynote จาก Opening" }));
+  expect(JSON.parse(localStorage.getItem("relay-kv-library-tags")!)[0].tags).toEqual([
+    "เช้า",
+    "บ่าย",
+  ]);
+  fireEvent.mouseDown(screen.getByRole("tab", { name: "Live" }));
+  fireEvent.click(kv);
+  const before = sendLayout.mock.calls.length;
+  fireEvent.click(tray().getByRole("button", { name: "เช้า" }));
+  expect(tray().getByRole("button", { name: "ส่ง Opening ขึ้นจอ" })).toBeVisible();
+  expect(tray().queryByRole("button", { name: "ส่ง Break ขึ้นจอ" })).toBeNull();
+  expect(container.querySelectorAll(".kv-pinned-grid button")).toHaveLength(1);
+  fireEvent.click(tray().getByRole("button", { name: "บ่าย" }));
+  expect(tray().getByRole("button", { name: "ส่ง Break ขึ้นจอ" })).toBeVisible();
+  expect(sendLayout.mock.calls).toHaveLength(before);
+  fireEvent.click(tray().getByRole("button", { name: "ทุกแท็ก" }));
+  expect(tray().getByRole("button", { name: "กลับภาพสดจาก Closing" })).toBeVisible();
+});
+
+it("creates tagged KV in the current group and combines tags with category filters", () => {
+  const { container } = render(<ControlRoom roomId="create-tagged" />);
+  fireEvent.click(
+    within(container.querySelector<HTMLElement>(".live-kv-card")!).getByRole("button", {
+      name: "จัดการ KV",
+    }),
+  );
+  const add = (title: string) => {
+    fireEvent.click(screen.getByRole("button", { name: "เพิ่ม KV / รูป Speaker" }));
+    fireEvent.change(screen.getByLabelText(/ชื่อ KV \/ ชื่อ Speaker/), { target: { value: title } });
+  };
+  add("Morning");
+  const input = screen.getByLabelText("แท็ก KV ใหม่");
+  fireEvent.change(input, { target: { value: "เช้า,ห้อง A" } });
+  fireEvent.blur(input);
+  fireEvent.click(screen.getByRole("button", { name: "บันทึกรายการ KV" }));
+  fireEvent.click(screen.getByRole("button", { name: "เช้า" }));
+  fireEvent.click(screen.getByRole("button", { name: "ภาพพักหน้าจอ" }));
+  expect(screen.queryByLabelText("ชื่อ Morning")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "รูป Speaker" }));
+  expect(screen.getByLabelText("ชื่อ Morning")).toBeVisible();
+  add("Keynote");
+  fireEvent.click(screen.getByRole("button", { name: "บันทึกรายการ KV" }));
+  const saved = JSON.parse(localStorage.getItem("relay-kv-library-create-tagged")!);
+  expect(saved[0]).toMatchObject({ title: "Keynote", tags: ["เช้า"] });
+  expect(saved[1]).toMatchObject({ title: "Morning", tags: ["เช้า", "ห้อง A"] });
 });

@@ -1,12 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
 /**
  * Live captions arrive a phrase at a time. Showing each phrase at once reads as jumpy, so the
  * overlay reveals the new words gently at a calm reading pace, speeding up only when it falls behind.
  */
-export const REVEAL_WORDS_PER_SECOND = 6;
-/** Never lag more than this behind the newest words. */
-export const REVEAL_MAX_LAG_MS = 1600;
+export const REVEAL_WORDS_PER_SECOND = 4;
+/** Catch-up budget for a burst, excluding brief pauses at line breaks. */
+export const REVEAL_MAX_LAG_MS = 8000;
 
 /** Where to continue revealing `target`, given what is already on screen. */
 export function resumePoint(shown: string, target: string): number {
@@ -37,6 +37,12 @@ export function wordStops(text: string, from: number, lang?: string): number[] {
       if (end > from) stops.push(end);
     }
   }
+  // Keep trailing punctuation with the preceding word when measuring and typing.
+  for (let i = 0; i < stops.length; i++) {
+    let end = stops[i]!;
+    while (end < text.length && /[.,!?;:%…。，！？、”’»)]/.test(text[end]!)) end++;
+    stops[i] = end;
+  }
   if (stops.at(-1) !== text.length && text.length > from) stops.push(text.length);
   return stops;
 }
@@ -44,7 +50,7 @@ export function wordStops(text: string, from: number, lang?: string): number[] {
 /** Milliseconds until the next word, given how many words are still waiting. */
 export function revealDelay(waiting: number): number {
   const steady = 1000 / REVEAL_WORDS_PER_SECOND;
-  return Math.max(55, Math.min(steady, REVEAL_MAX_LAG_MS / Math.max(1, waiting)));
+  return Math.max(185, Math.min(steady, REVEAL_MAX_LAG_MS / Math.max(1, waiting)));
 }
 
 /**
@@ -64,8 +70,11 @@ export function useTypewriterReveal(
   segment: string,
   lang?: string,
   revealNewSegment = false,
+  offset = 0,
+  lineEnds?: readonly number[],
 ): { settled: string; fresh: string; freshKey: number; text: string; typing: boolean } {
   const [state, setState] = useState(() => ({
+    offset,
     settled: revealNewSegment ? "" : text,
     fresh: "",
     freshKey: 0,
@@ -73,30 +82,40 @@ export function useTypewriterReveal(
   const [typing, setTyping] = useState(false);
   const shownRef = useRef(revealNewSegment ? "" : text);
   const segmentRef = useRef(segment);
+  const offsetRef = useRef(offset);
   const keyRef = useRef(0);
   // Revisions may arrive faster than a word can be read. Keep the next beat
   // across effect cleanups so a busy stream cannot postpone it indefinitely.
   const nextBeat = useRef<number | null>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
+    const trimmed = offset - offsetRef.current;
+    offsetRef.current = offset;
+    if (trimmed > 0) shownRef.current = shownRef.current.slice(trimmed);
     const isNewSegment = segmentRef.current !== segment;
     if (isNewSegment) {
       nextBeat.current = null;
       segmentRef.current = segment;
       if (!revealNewSegment) {
         shownRef.current = text;
-        setState({ settled: text, fresh: "", freshKey: ++keyRef.current });
+        setState({ offset, settled: text, fresh: "", freshKey: ++keyRef.current });
         setTyping(false);
         return;
       }
       shownRef.current = "";
     }
     let from = isNewSegment ? 0 : resumePoint(shownRef.current, text);
+    const breaks = new Set(lineEnds);
     const stops = wordStops(text, from, lang);
+    // A URL or other oversized token may span several measured rows.
+    for (const end of breaks) {
+      if (end > from && !stops.includes(end)) stops.push(end);
+    }
+    if (breaks.size) stops.sort((a, b) => a - b);
     if (!stops.length) {
       nextBeat.current = null;
       const full = text.slice(0, from);
       shownRef.current = full;
-      setState({ settled: full, fresh: "", freshKey: keyRef.current });
+      setState({ offset, settled: full, fresh: "", freshKey: keyRef.current });
       setTyping(false);
       return;
     }
@@ -106,11 +125,11 @@ export function useTypewriterReveal(
       const firstWord = text.slice(0, firstEnd);
       from = firstEnd;
       shownRef.current = firstWord;
-      setState({ settled: firstWord, fresh: "", freshKey: ++keyRef.current });
+      setState({ offset, settled: firstWord, fresh: "", freshKey: ++keyRef.current });
     } else {
       const base = text.slice(0, from);
       shownRef.current = base;
-      setState({ settled: base, fresh: "", freshKey: keyRef.current });
+      setState({ offset, settled: base, fresh: "", freshKey: keyRef.current });
     }
     if (!stops.length) {
       nextBeat.current = null;
@@ -122,15 +141,23 @@ export function useTypewriterReveal(
     // Keep a fixed cadence for this batch. For large bursts reveal several
     // whole words per beat, so the entire batch fits in the lag budget.
     const interval = Math.floor(revealDelay(stops.length));
-    const batch = Math.ceil(stops.length / Math.floor(REVEAL_MAX_LAG_MS / interval));
+    const total = stops.length;
+    const beats = Math.min(total, Math.floor(REVEAL_MAX_LAG_MS / interval));
+    let beat = 0;
     const schedule = () => {
       const now = Date.now();
-      nextBeat.current = Math.min(nextBeat.current ?? Infinity, now + interval);
+      const pause = breaks.has(from) ? 120 : 0;
+      nextBeat.current = Math.min(nextBeat.current ?? Infinity, now + interval + pause);
       timer = window.setTimeout(step, Math.max(0, nextBeat.current - now));
     };
     const step = () => {
       nextBeat.current = null;
-      const next = stops.splice(0, batch).at(-1);
+      // Distribute extra words across a large burst rather than doubling the
+      // speed for the entire paragraph as soon as it exceeds the budget.
+      const batch = Math.floor((++beat * total) / beats) - Math.floor(((beat - 1) * total) / beats);
+      let take = 1;
+      while (take < batch && take < stops.length && !breaks.has(stops[take - 1]!)) take++;
+      const next = stops.splice(0, take).at(-1);
       if (next === undefined) {
         setTyping(false);
         return;
@@ -140,7 +167,7 @@ export function useTypewriterReveal(
       const settled = text.slice(0, prev);
       const fresh = text.slice(prev, next);
       shownRef.current = settled + fresh;
-      setState({ settled, fresh, freshKey: ++keyRef.current });
+      setState({ offset, settled, fresh, freshKey: ++keyRef.current });
       if (stops.length) {
         schedule();
       } else {
@@ -149,12 +176,17 @@ export function useTypewriterReveal(
     };
     schedule();
     return () => window.clearTimeout(timer);
-  }, [text, segment, lang, revealNewSegment]);
+  }, [text, segment, lang, revealNewSegment, offset, lineEnds]);
+  // Align the render immediately when the caller prunes offscreen rows. Waiting
+  // for the layout effect would briefly use the old length and remount the visible row.
+  const removed = Math.max(0, offset - state.offset);
+  const settled = state.settled.slice(removed);
+  const fresh = state.fresh.slice(Math.max(0, removed - state.settled.length));
   return {
-    settled: state.settled,
-    fresh: state.fresh,
+    settled,
+    fresh,
     freshKey: state.freshKey,
-    text: state.settled + state.fresh,
+    text: settled + fresh,
     typing,
   };
 }

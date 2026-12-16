@@ -1,5 +1,18 @@
 import { useState } from "react";
-import { ArrowDown, ArrowUp, Eye, Flag, GripVertical, ImagePlus, Pin, Plus, Trash2, Tv, X } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  Eye,
+  Flag,
+  GripVertical,
+  ImagePlus,
+  Pin,
+  Plus,
+  Trash2,
+  Tv,
+  X,
+} from "lucide-react";
+import { KvTagEditor, KvTagFilter } from "./KvTags";
 import { Button } from "@/components/ui/button";
 import {
   KV_CATEGORY_LABELS,
@@ -7,7 +20,8 @@ import {
   applyPrimaryAspectToItems,
   formatAspectLabel,
   measureImageUrl,
-  moveKvItem,
+  matchesKvTag,
+  normalizeKvTags,
   readFileAsDataUrl,
   reorderKvItems,
   resolutionBadge,
@@ -20,6 +34,10 @@ import { HOLD_IMAGE_MAX_BYTES, HOLD_IMAGE_TYPES, type HoldSlideId } from "@/lib/
 
 type Props = {
   items: KvItem[];
+  tags: string[];
+  tag: string;
+  onTagChange: (tag: string) => void;
+  onTagsChange: (id: string, tags: string[]) => void;
   activeHoldId?: string | null;
   primaryAspect?: string | null;
   uploading?: boolean;
@@ -33,6 +51,10 @@ type Props = {
 
 export function KvLibraryPanel({
   items,
+  tags,
+  tag,
+  onTagChange,
+  onTagsChange,
   activeHoldId,
   primaryAspect = null,
   uploading = false,
@@ -49,13 +71,14 @@ export function KvLibraryPanel({
   const [newSubtitle, setNewSubtitle] = useState("");
   const [newCategory, setNewCategory] = useState<KvCategory>("speaker");
   const [newNote, setNewNote] = useState("");
+  const [newTags, setNewTags] = useState<string[]>([]);
   const [newFile, setNewFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [previewId, setPreviewId] = useState<string | null>(null);
   const [dragId, setDragId] = useState<string | null>(null);
   const [dragOverId, setDragOverId] = useState<string | null>(null);
 
-  const sorted = sortKvItems(items);
+  const sorted = sortKvItems(items).filter((item) => matchesKvTag(item, tag));
   const visibleItems = sorted.filter((item) => {
     if (filter === "all") return true;
     if (filter === "pinned") return item.pinned;
@@ -64,7 +87,10 @@ export function KvLibraryPanel({
 
   const previewItem = items.find((i) => i.id === previewId) ?? null;
 
-  const buildVariantFromFile = async (file: File, builtInHoldId?: HoldSlideId): Promise<KvVariant | null> => {
+  const buildVariantFromFile = async (
+    file: File,
+    builtInHoldId?: HoldSlideId,
+  ): Promise<KvVariant | null> => {
     if (!HOLD_IMAGE_TYPES.includes(file.type) || file.size > HOLD_IMAGE_MAX_BYTES) {
       onNotice?.("รองรับภาพ PNG / JPEG / WebP ขนาดไม่เกิน 5 MB");
       return null;
@@ -104,6 +130,7 @@ export function KvLibraryPanel({
         subtitle: newSubtitle.trim(),
         category: newCategory,
         note: newNote.trim(),
+        tags: newTags,
         pinned: false,
         order: items.length,
         activeVariantId: variants[0]?.id,
@@ -111,6 +138,9 @@ export function KvLibraryPanel({
         updatedAt: Date.now(),
       };
       onChange([created, ...items]);
+      if (!matchesKvTag(created, tag)) onTagChange("");
+      setFilter("all");
+      setNewTags([]);
       setNewTitle("");
       setNewSubtitle("");
       setNewNote("");
@@ -153,7 +183,9 @@ export function KvLibraryPanel({
 
   const flagPrimaryVariant = (item: KvItem, variant: KvVariant) => {
     updateItem(item.id, { activeVariantId: variant.id });
-    onNotice?.(`ตั้งความละเอียด ${variant.aspectLabel} (${variant.width}×${variant.height}) เป็น Primary ของ "${item.title}" แล้ว`);
+    onNotice?.(
+      `ตั้งความละเอียด ${variant.aspectLabel} (${variant.width}×${variant.height}) เป็น Primary ของ "${item.title}" แล้ว`,
+    );
   };
 
   const flagRoomPrimaryAspect = (aspect: string | null) => {
@@ -175,11 +207,7 @@ export function KvLibraryPanel({
   };
 
   const availableAspects = Array.from(
-    new Set([
-      "16:9",
-      "4:3",
-      ...items.flatMap((i) => i.variants.map((v) => v.aspectLabel)),
-    ]),
+    new Set(["16:9", "4:3", ...items.flatMap((i) => i.variants.map((v) => v.aspectLabel))]),
   );
 
   const removeVariant = (item: KvItem, variantId: string) => {
@@ -201,19 +229,26 @@ export function KvLibraryPanel({
         <div>
           <h2>KV · คลังภาพพักหน้าจอ &amp; รูป Speaker</h2>
           <p className="control-muted">
-            จัดการภาพพักจอและรูป Speaker เป็นตาราง รองรับหลายความละเอียดต่อ 1 ภาพ ปักหมุดขึ้นแถบ Live และดูตัวอย่างก่อนออกจอได้
+            ใส่แท็กใต้ชื่อ KV แล้วกด Enter หรือคั่นด้วยจุลภาค เช่น เช้า, บ่าย เพื่อกรองตอนเรียกจาก Dock
           </p>
         </div>
-        <Button type="button" onClick={() => setAdding((v) => !v)}>
+        <Button
+          type="button"
+          onClick={() => {
+            if (!adding && !newTags.length && tag) setNewTags([tag]);
+            setAdding((v) => !v);
+          }}
+        >
           <Plus size={16} /> {adding ? "ปิดฟอร์ม" : "เพิ่ม KV / รูป Speaker"}
         </Button>
       </div>
 
+      <KvTagFilter tags={tags} value={tag} onChange={onTagChange} />
       <div className="kv-filter-row" role="group" aria-label="กรองรายการ KV">
         {(
           [
-            ["all", `ทั้งหมด (${items.length})`],
-            ["pinned", `ปักหมุด (${items.filter((i) => i.pinned).length})`],
+            ["all", `ทั้งหมด (${sorted.length})`],
+            ["pinned", `ปักหมุด (${sorted.filter((i) => i.pinned).length})`],
             ["hold", KV_CATEGORY_LABELS.hold],
             ["speaker", KV_CATEGORY_LABELS.speaker],
             ["intermission", KV_CATEGORY_LABELS.intermission],
@@ -223,6 +258,7 @@ export function KvLibraryPanel({
             key={key}
             type="button"
             className={`kv-filter-pill${filter === key ? " is-active" : ""}`}
+            aria-pressed={filter === key}
             onClick={() => setFilter(key)}
           >
             {label}
@@ -230,7 +266,11 @@ export function KvLibraryPanel({
         ))}
       </div>
 
-      <div className="kv-primary-bar" role="group" aria-label="ตั้งค่าความละเอียดหลัก (Primary Resolution)">
+      <div
+        className="kv-primary-bar"
+        role="group"
+        aria-label="ตั้งค่าความละเอียดหลัก (Primary Resolution)"
+      >
         <span className="kv-primary-bar-label">
           <Flag size={13} /> Flag ความละเอียดหลัก (Primary):
         </span>
@@ -311,6 +351,7 @@ export function KvLibraryPanel({
               />
             </label>
           </div>
+          <KvTagEditor label="KV ใหม่" tags={newTags} suggestions={tags} onChange={setNewTags} />
           <div className="kv-add-actions">
             <label className="control-file-button">
               <ImagePlus size={15} className="mr-1.5" />
@@ -332,13 +373,21 @@ export function KvLibraryPanel({
         <table className="kv-table">
           <thead>
             <tr>
-              <th scope="col" className="w-24">ลำดับ</th>
-              <th scope="col" className="w-12">ปักหมุด</th>
-              <th scope="col" className="w-36">ตัวอย่าง</th>
+              <th scope="col" className="w-24">
+                ลำดับ
+              </th>
+              <th scope="col" className="w-12">
+                ปักหมุด
+              </th>
+              <th scope="col" className="w-36">
+                ตัวอย่าง
+              </th>
               <th scope="col">ชื่อ &amp; หมวดหมู่</th>
               <th scope="col">ความละเอียดภาพ (หลายขนาด)</th>
               <th scope="col">หมายเหตุ</th>
-              <th scope="col" className="w-48">จัดการ</th>
+              <th scope="col" className="w-48">
+                จัดการ
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -370,7 +419,10 @@ export function KvLibraryPanel({
                     setDragId(null);
                     setDragOverId(null);
                   }}
-                  className={`${isLive ? "is-live-row" : ""}${isDragOver ? " is-drag-over" : ""}`.trim() || undefined}
+                  className={
+                    `${isLive ? "is-live-row" : ""}${isDragOver ? " is-drag-over" : ""}`.trim() ||
+                    undefined
+                  }
                 >
                   <td>
                     <div className="kv-order-cell">
@@ -383,7 +435,9 @@ export function KvLibraryPanel({
                           type="button"
                           aria-label={`เลื่อน ${item.title} ขึ้น`}
                           disabled={rowIndex === 0}
-                          onClick={() => onChange(moveKvItem(items, item.id, -1))}
+                          onClick={() =>
+                            onChange(reorderKvItems(items, item.id, visibleItems[rowIndex - 1]!.id))
+                          }
                         >
                           <ArrowUp size={12} />
                         </button>
@@ -391,7 +445,9 @@ export function KvLibraryPanel({
                           type="button"
                           aria-label={`เลื่อน ${item.title} ลง`}
                           disabled={rowIndex === visibleItems.length - 1}
-                          onClick={() => onChange(moveKvItem(items, item.id, 1))}
+                          onClick={() =>
+                            onChange(reorderKvItems(items, item.id, visibleItems[rowIndex + 1]!.id))
+                          }
                         >
                           <ArrowDown size={12} />
                         </button>
@@ -437,6 +493,12 @@ export function KvLibraryPanel({
                       <span className={`kv-cat-badge is-${item.category}`}>
                         {KV_CATEGORY_LABELS[item.category]}
                       </span>
+                      <KvTagEditor
+                        label={item.title}
+                        tags={normalizeKvTags(item.tags)}
+                        suggestions={tags}
+                        onChange={(next) => onTagsChange(item.id, next)}
+                      />
                       {isLive && <span className="kv-live-badge">● ON AIR</span>}
                     </div>
                   </td>
@@ -539,7 +601,7 @@ export function KvLibraryPanel({
             {visibleItems.length === 0 && (
               <tr>
                 <td colSpan={7} className="kv-empty-cell">
-                  ยังไม่มีรายการในหมวดนี้ กดปุ่ม “เพิ่ม KV / รูป Speaker” เพื่อเริ่มต้น
+                  {tag ? `ไม่พบ KV แท็ก “${tag}” ในหมวดนี้` : "ยังไม่มีรายการในหมวดนี้"}
                 </td>
               </tr>
             )}
@@ -598,10 +660,7 @@ export function KvLibraryPanel({
 
             <div className="kv-preview-stage">
               {activeKvVariant(previewItem) ? (
-                <img
-                  src={activeKvVariant(previewItem)!.url}
-                  alt={previewItem.title}
-                />
+                <img src={activeKvVariant(previewItem)!.url} alt={previewItem.title} />
               ) : (
                 <div className="kv-preview-fallback">
                   <strong>{previewItem.title}</strong>

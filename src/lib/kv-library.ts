@@ -18,6 +18,7 @@ export type KvItem = {
   subtitle: string;
   category: KvCategory;
   note: string;
+  tags?: string[];
   pinned: boolean;
   order?: number | undefined;
   builtInHoldId?: HoldSlideId | undefined;
@@ -31,6 +32,25 @@ export const KV_CATEGORY_LABELS: Record<KvCategory, string> = {
   speaker: "รูป Speaker",
   intermission: "สไลด์คั่น / อื่นๆ",
 };
+
+/** Backwards compatible with saved rooms that predate tags. */
+export function normalizeKvTags(tags: string[] | undefined): string[] {
+  const unique = new Map<string, string>();
+  if (!Array.isArray(tags)) return [];
+  for (const value of tags) {
+    if (typeof value !== "string") continue;
+    const tag = value.trim().replace(/^#+/, "").trim().replace(/\s+/g, " ").normalize();
+    const key = tag.toLowerCase();
+    if (tag && !unique.has(key)) unique.set(key, tag);
+  }
+  return [...unique.values()];
+}
+
+export function matchesKvTag(item: KvItem, tag: string): boolean {
+  return (
+    !tag || normalizeKvTags(item.tags).some((value) => value.toLowerCase() === tag.toLowerCase())
+  );
+}
 
 export function kvStorageKey(roomId: string) {
   return `relay-kv-library-${roomId}`;
@@ -229,7 +249,8 @@ export function readFileAsDataUrl(file: File): Promise<string> {
 export function measureImageUrl(url: string): Promise<{ width: number; height: number }> {
   return new Promise((resolve) => {
     const img = new Image();
-    img.onload = () => resolve({ width: img.naturalWidth || 1920, height: img.naturalHeight || 1080 });
+    img.onload = () =>
+      resolve({ width: img.naturalWidth || 1920, height: img.naturalHeight || 1080 });
     img.onerror = () => resolve({ width: 1920, height: 1080 });
     img.src = url;
   });

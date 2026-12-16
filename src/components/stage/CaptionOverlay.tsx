@@ -1,6 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { captionIsVisible, defaultCaption, type CaptionTrack } from "@/lib/captions";
-import { useTypewriterReveal } from "@/lib/caption-reveal";
+import { CaptionLines } from "./CaptionLines";
 
 export function CaptionOverlay({ track }: { track: CaptionTrack | undefined }) {
   const [now, setNow] = useState(Date.now);
@@ -29,26 +29,6 @@ export function CaptionOverlay({ track }: { track: CaptionTrack | undefined }) {
     return () => window.clearTimeout(timer);
   }, [track, visible, animation]);
   const shown = visible ? track : animation === "none" ? undefined : retained;
-  const isTypewriter = animation === "typewriter";
-  const revealed = useTypewriterReveal(
-    isTypewriter ? (shown?.text ?? "") : "",
-    shown?.segmentId ?? "",
-    shown?.targetLanguage,
-    isTypewriter,
-  );
-  const revealedSource = useTypewriterReveal(
-    isTypewriter && shown?.style.bilingual ? shown.source : "",
-    shown?.segmentId ?? "",
-    shown?.sourceLanguage,
-    isTypewriter,
-  );
-  const mainTextRef = useRef<HTMLParagraphElement | null>(null);
-  const sourceTextRef = useRef<HTMLParagraphElement | null>(null);
-  useLayoutEffect(() => {
-    for (const el of [mainTextRef.current, sourceTextRef.current]) {
-      if (el && el.scrollHeight > el.clientHeight) el.scrollTop = el.scrollHeight;
-    }
-  }, [revealed.text, revealedSource.text, shown?.text, shown?.source]);
   if (!shown || !shown.text) return null;
   const appearance = { ...defaultCaption().style, ...shown.style };
   const isTop = appearance.position === "top";
@@ -72,35 +52,26 @@ export function CaptionOverlay({ track }: { track: CaptionTrack | undefined }) {
       )}
       <div className="control-caption-body">
         {appearance.bilingual && shown.source && (
-          <p ref={sourceTextRef} lang={shown.sourceLanguage} className="control-caption-original">
-            {isTypewriter ? (
-              <>
-                {revealedSource.settled}
-                {revealedSource.fresh && (
-                  <span key={revealedSource.freshKey} className="caption-fresh-word">
-                    {revealedSource.fresh}
-                  </span>
-                )}
-              </>
-            ) : (
-              shown.source
-            )}
-          </p>
+          <CaptionLines
+            key={`source-${shown.sourceLanguage}`}
+            original
+            text={shown.source}
+            lang={shown.sourceLanguage}
+            segment={shown.segmentId}
+            live={!!shown.liveTranslation}
+            animation={animation}
+            maxLines={appearance.maxLines}
+          />
         )}
-        <p ref={mainTextRef} lang={shown.targetLanguage} className="control-caption-main">
-          {isTypewriter ? (
-            <>
-              {revealed.settled}
-              {revealed.fresh && (
-                <span key={revealed.freshKey} className="caption-fresh-word">
-                  {revealed.fresh}
-                </span>
-              )}
-            </>
-          ) : (
-            shown.text
-          )}
-        </p>
+        <CaptionLines
+          key={`target-${shown.targetLanguage}`}
+          text={shown.text}
+          lang={shown.targetLanguage}
+          segment={shown.segmentId}
+          live={!!shown.liveTranslation}
+          animation={animation}
+          maxLines={appearance.maxLines}
+        />
       </div>
     </div>
   );

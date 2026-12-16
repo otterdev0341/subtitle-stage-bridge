@@ -42,7 +42,9 @@ describe("caption reveal", () => {
     expect(out).toBe("Hello everyone");
     rerender(<Probe text="Hello everyone today we talk" seg="a" />);
     expect(out).toBe("Hello everyone");
-    act(() => vi.advanceTimersByTime(200));
+    act(() => vi.advanceTimersByTime(249));
+    expect(out).toBe("Hello everyone");
+    act(() => vi.advanceTimersByTime(1));
     expect(out).toBe("Hello everyone today");
     act(() => vi.advanceTimersByTime(2000));
     expect(out).toBe("Hello everyone today we talk");
@@ -65,7 +67,9 @@ it("advances under rapid revisions and catches up with a burst within the lag bu
     view.rerender(<Probe text={text} />);
     act(() => vi.advanceTimersByTime(40));
   }
-  expect(out).toContain("word1");
+  expect(out).toBe("Start word0");
+  act(() => vi.advanceTimersByTime(20));
+  expect(out).toBe("Start word0 word1");
   text += " more".repeat(65);
   view.rerender(<Probe text={text} />);
   act(() => vi.advanceTimersByTime(REVEAL_MAX_LAG_MS));

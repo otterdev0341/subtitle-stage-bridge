@@ -640,8 +640,15 @@
   animation: caption-fade-in 300ms ease-out both;
   transition: opacity 300ms ease;
 }
-.control-caption.caption-fill-fade p {
-  animation: caption-fill-in 650ms ease-out both;
+.caption-rows, .caption-row {
+  display: block;
+}
+.caption-row {
+  height: 1.45em;
+  white-space: pre;
+}
+.control-caption.caption-fill-fade .caption-fresh-word {
+  animation-duration: 260ms;
 }
 .control-caption.caption-exiting {
   animation: none;
@@ -651,14 +658,9 @@
   from { opacity: 0; }
   to { opacity: 1; }
 }
-@keyframes caption-fill-in {
-  from { clip-path: inset(0 100% 0 0); }
-  to { clip-path: inset(0 0 0 0); }
-}
 @media (prefers-reduced-motion: reduce) {
   .control-caption.caption-fade,
-  .control-caption.caption-fill-fade,
-  .control-caption.caption-fill-fade p {
+  .control-caption.caption-fill-fade {
     animation: none;
     transition: none;
   }
@@ -1395,12 +1397,12 @@
 
 /* Calm broadcast word-fade: compositor-only opacity reveal, no blinking cursor or layout shift */
 .caption-fresh-word {
-  animation: caption-word-soft-in 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: caption-word-soft-in 170ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @keyframes caption-word-soft-in {
   from {
-    opacity: 0;
+    opacity: 0.65;
   }
   to {
     opacity: 1;
@@ -3965,36 +3967,56 @@ body:has(.present-mode) {
   background: #0d1d17;
 }
 
-/* Stage status, audio and scene controls stay in separate groups. */
+/* The monitors are the main surface. Keep status and TAKE in a single toolbar. */
 .control-summary.is-slim {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  border-radius: 18px;
-  gap: 10px 24px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  margin-bottom: 10px;
+  padding: 0 2px;
+  background: none;
+  box-shadow: none;
+  border: 0;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
-.control-audio-summary,
 .control-preview-toggle {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   align-items: center;
 }
-.control-audio-summary {
-  max-inline-size: 28rem;
+.control-slim-left {
+  min-width: 0;
+  gap: 8px;
 }
-.control-slim-left,
-.control-state-pill,
-.control-audio-summary {
+.control-state-pill {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+.control-take-group {
+  gap: 8px;
+  font-size: 13px;
 }
 .control-room .control-autolive-toggle {
   margin: 0;
   flex-direction: row;
-  padding: 8px 10px;
+  padding: 6px;
+  background: none;
+  border: none;
 }
 .control-room .control-take {
-  padding: 12px 20px;
+  padding: 9px 16px;
+}
+.control-take-group .control-mic-mute-chip {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+}
+.control-caption-manual {
+  margin-top: 14px;
 }
 .control-monitor-grid,
 .live-lower-grid {
@@ -4087,18 +4109,6 @@ body:has(.present-mode) {
   overscroll-behavior: contain;
   padding: 4px;
 }
-@media (max-width: 1130px) {
-  .control-summary.is-slim {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-  .control-take-group {
-    grid-column: 1 / -1;
-    justify-content: flex-end;
-  }
-  .control-take-group > span {
-    margin-inline-end: auto;
-  }
-}
 @media (max-width: 860px) {
   .control-main {
     padding-inline: 12px;
@@ -4124,19 +4134,19 @@ body:has(.present-mode) {
     position: static;
     padding: 10px 12px;
   }
-  .control-summary.is-slim {
-    grid-template-columns: minmax(0, 1fr);
-    padding: 12px;
-    gap: 8px;
-  }
-  .control-audio-summary,
   .control-take-group {
-    justify-content: space-between;
-    gap: 6px;
+    gap: 4px;
+  }
+  .control-take-group .control-mic-mute-chip {
+    width: 40px;
+    height: 40px;
   }
   .control-room .control-take {
     min-height: 44px;
-    padding: 10px 16px;
+    padding: 8px 12px;
+  }
+  .control-slim-meta {
+    display: none;
   }
   .control-monitor-grid {
     grid-template-columns: minmax(0, 1fr);
@@ -4207,9 +4217,26 @@ body:has(.present-mode) {
     padding-block-end: 18px;
   }
 }
-@media (max-width: 420px) {
-  .control-take-group > span {
-    width: 100%;
+@media (max-width: 560px) {
+  .control-take-group {
+    max-width: 216px;
+    justify-content: flex-end;
+  }
+  .control-take-group .control-dirty {
+    flex: 1 0 100%;
+    text-align: right;
+    font-size: 12px;
+  }
+  .control-slim-left h1 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .control-state-pill {
+    padding: 4px 8px;
+    gap: 4px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -4546,3 +4573,71 @@ body:has(.present-mode) {
   background: #94e2b7;
 }
 .stage-time-label[aria-checked="true"] > span::after { background: #143328; }
+
+/* The same tag selection follows the operator from the library to the live dock. */
+.kv-tag-filter {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 3px;
+  margin-bottom: 10px;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: thin;
+  color: #2c4a3e;
+}
+.kv-tag-filter > * { flex: none; }
+.kv-tag-filter .kv-filter-pill {
+  white-space: nowrap;
+  padding: 5px 12px;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+.control-dock-hover-panel .kv-tag-filter { color: #e2f8ee; margin-bottom: 6px; }
+.control-dock-hover-panel .kv-tag-filter .kv-filter-pill {
+  background: rgb(255 255 255 / 8%);
+  color: #f0f9f4;
+  border-color: rgb(255 255 255 / 20%);
+}
+.control-dock-hover-panel .kv-tag-filter .kv-filter-pill:hover { background: rgb(255 255 255 / 17%); }
+.control-dock-hover-panel .kv-tag-filter .kv-filter-pill.is-active {
+  background: #d2f7df;
+  color: #103d2a;
+}
+.kv-tag-filter button:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
+.kv-tag-editor {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  align-items: center;
+  width: 100%;
+  margin-block: 4px;
+}
+.kv-tag-editor button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: #def2e6;
+  color: #164430;
+  font-size: 12px;
+  font-weight: 600;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.kv-tag-editor button svg { flex-shrink: 0; }
+.kv-tag-editor button:hover { background: #fce6e6; color: #932117; }
+.control-room .kv-tag-editor input.kv-inline-input:not([type="checkbox"]):not([type="file"]) {
+  flex: 1 1 150px;
+  min-width: 130px;
+  max-width: 300px;
+  padding: 4px 8px;
+  height: 32px;
+  font-size: 13px;
+}
+@media (max-width: 767px) {
+  .kv-tag-filter .kv-filter-pill, .kv-tag-editor button { min-height: 36px; }
+}
