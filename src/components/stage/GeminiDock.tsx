@@ -5,7 +5,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { createGeminiLiveToken } from "@/lib/gemini-live.functions";
 import { translateClause } from "@/lib/clause-translation.functions";
 import { ClauseCommitter, TranscriptFeeder, type Clause } from "@/lib/clause-commit";
-import { InOrderPublisher, rollingLine } from "@/lib/clause-translation";
+import { InOrderPublisher, requestClause, rollingLine } from "@/lib/clause-translation";
+import { workerInterval } from "@/lib/realtime-room";
 import { resolveDirection, type Pair } from "@/lib/flex-direction";
 import {
   LANGUAGES,
@@ -84,7 +85,7 @@ export function GeminiDock({
 }: {
   settings: TranslationSettings;
   onSettings: (next: TranslationSettings) => void;
-  onPublish: (source: string, text: string) => void;
+  onPublish: (source: string, text: string, pair?: Pair) => void;
   active?: boolean;
   ready?: boolean;
   /** When set, live translation is metered against the room's time wallet. */
@@ -102,9 +103,7 @@ export function GeminiDock({
     () => {
       stopRef.current();
       setStatus("error");
-      setError(
-        "เวลาของห้องหมดแล้ว (รวมเวลาผ่อนผัน) การแปลจึงหยุด กรุณาเติมโค้ดใช้งานแล้วเริ่มใหม่",
-      );
+      setError("เวลาของห้องหมดแล้ว (รวมเวลาผ่อนผัน) การแปลจึงหยุด กรุณาเติมโค้ดใช้งานแล้วเริ่มใหม่");
     },
     onWallet,
   );
@@ -119,7 +118,9 @@ export function GeminiDock({
   const clauseRun = useRef<{
     committer: ClauseCommitter;
     publisher: InOrderPublisher<Shown>;
-    timer: ReturnType<typeof setInterval>;
+    stopTick: () => void;
+    requests: AbortController;
+    publishedTarget: string | null;
     pair: Pair | null;
     context: string[];
     endedSentence: boolean;
@@ -128,6 +129,7 @@ export function GeminiDock({
   } | null>(null);
   const [status, setStatus] = useState<GeminiStatus>("idle");
   const [error, setError] = useState("");
+  const [missedClauses, setMissedClauses] = useState(0);
   const [heard, setHeard] = useState("");
   const [line, setLine] = useState("");
   const [glossary, setGlossary] = useState(settings.glossary);
@@ -171,16 +173,24 @@ export function GeminiDock({
   publishRef.current = onPublish;
   useEffect(() => setGlossary(settings.glossary), [settings.glossary]);
 
-  const flush = useCallback((final: boolean) => {
+  const trailingFlush = useRef<number | undefined>(undefined);
+  const flush = useCallback(function flush(final: boolean) {
+    window.clearTimeout(trailingFlush.current);
     const b = buf.current;
     const text = b.out.trim();
-    if (text && (final || Date.now() - b.last > 400)) {
+    const wait = b.last + 250 - Date.now();
+    if (text && !final && wait > 0) {
+      trailingFlush.current = window.setTimeout(() => flush(false), wait);
+      return;
+    }
+    if (text) {
       publishRef.current(b.src.trim(), text);
       b.last = Date.now();
     }
     if (final) {
       b.src = "";
       b.out = "";
+      b.last = 0;
     }
   }, []);
 
@@ -194,7 +204,8 @@ export function GeminiDock({
   const endClauses = useCallback(() => {
     const run = clauseRun.current;
     if (!run) return;
-    clearInterval(run.timer);
+    run.stopTick();
+    run.requests.abort();
     run.publisher.reset();
     run.committer.reset();
     clauseRun.current = null;
@@ -231,20 +242,25 @@ export function GeminiDock({
       const context = switched ? [] : run.context.slice(-2);
       run.context = [...context, clause.text].slice(-2);
       run.endedSentence = clause.endsSentence;
-      const work = translate({
-        data: {
-          text: clause.text.slice(0, 600),
-          source: pair.source,
-          target: pair.target,
-          glossary: settings.glossary,
-          context,
-          continues,
-          endsSentence: clause.endsSentence,
-          liveSessionId: meter.sessionId(),
-        },
-      }).then(
+      const work = requestClause(run.requests.signal, (signal) =>
+        translate({
+          signal,
+          data: {
+            text: clause.text.slice(0, 600),
+            source: pair.source,
+            target: pair.target,
+            glossary: settings.glossary,
+            context,
+            continues,
+            endsSentence: clause.endsSentence,
+            liveSessionId: meter.sessionId(),
+          },
+        }),
+      ).then(
         (result) => ({ source: clause.text, text: result.text, pair }),
         (e: unknown) => {
+          if (clauseRun.current !== run) return null;
+          setMissedClauses((count) => count + 1);
           const reason = e instanceof Error && e.message ? e.message : "";
           setError(`แปลบางวลีไม่สำเร็จ ระบบจะแปลวลีถัดไปต่อ${reason ? ` · ${reason}` : ""}`);
           return null;
@@ -262,20 +278,23 @@ export function GeminiDock({
       const run = clauseRun.current;
       if (!run) return;
       // A new language direction starts a fresh caption line with its own label.
-      const fresh = run.out.length > 0 && run.pair?.target !== shown.pair.target;
+      const fresh = run.publishedTarget !== shown.pair.target;
+      run.publishedTarget = shown.pair.target;
       run.out = rollingLine(fresh ? [] : run.out, shown.text);
       run.src = rollingLine(fresh ? [] : run.src, shown.source);
       setLine(run.out.join(" "));
       setError("");
-      publishRef.current(run.src.join(" "), run.out.join(" "));
+      publishRef.current(run.src.join(" "), run.out.join(" "), shown.pair);
     });
-    const timer = setInterval(() => {
+    const stopTick = workerInterval(() => {
       for (const clause of committer.tick(Date.now())) sendClause(clause);
     }, 200);
     clauseRun.current = {
       committer,
       publisher,
-      timer,
+      stopTick,
+      requests: new AbortController(),
+      publishedTarget: null,
       pair: null,
       context: [],
       endedSentence: true,
@@ -290,6 +309,9 @@ export function GeminiDock({
     const epoch = ++startEpoch.current;
     setStatus("connecting");
     setError("");
+    setMissedClauses(0);
+    setHeard("");
+    setLine("");
     if (roomId) {
       // Metered rooms open their billing session before asking for the microphone.
       try {
@@ -351,6 +373,7 @@ export function GeminiDock({
         if (text) for (const clause of run.committer.push(text, Date.now())) sendClause(clause);
         if (final) for (const clause of run.committer.flush(Date.now())) sendClause(clause);
       };
+      let connectedOnce = false;
       const liveSession = new GeminiSession({
         getToken: () => getToken(fast ? "transcribe" : "interpret"),
         ...(fast
@@ -372,6 +395,14 @@ export function GeminiDock({
             settingsRef.current.glossary,
           ),
         onState: (next, message) => {
+          if (fast && next === "live") {
+            // Transcription handovers start a new hypothesis, not a continuation.
+            if (connectedOnce) {
+              pushClauses("", true);
+              feeder.current.reset();
+            }
+            connectedOnce = true;
+          }
           setStatus(next);
           setError(message);
         },
@@ -403,19 +434,6 @@ export function GeminiDock({
           if (sc.inputTranscription?.text) {
             buf.current.src += sc.inputTranscription.text;
             setHeard(buf.current.src.slice(-300));
-            const run = clauseRun.current;
-            if (run)
-              for (const clause of run.committer.push(sc.inputTranscription.text, Date.now()))
-                sendClause(clause);
-          }
-          if (clauseRun.current) {
-            // Clause mode captions come from text translation; the spoken output is ignored.
-            if (sc.turnComplete) {
-              for (const clause of clauseRun.current.committer.flush(Date.now()))
-                sendClause(clause);
-              buf.current.src = "";
-            }
-            return;
           }
           if (sc.outputTranscription?.text) {
             buf.current.out += sc.outputTranscription.text;
@@ -481,11 +499,11 @@ export function GeminiDock({
     if (running.current) {
       flush(true);
       if (clauseRun.current) {
-        clauseRun.current.pair = null;
-        clauseRun.current.context = [];
+        feeder.current.reset();
+        startClauses();
       } else session.current?.restart();
     }
-  }, [onSettings, flush]);
+  }, [onSettings, flush, startClauses]);
   useEffect(() => {
     if (!active || !ready) return;
     const onKey = (e: KeyboardEvent) => {
@@ -689,6 +707,11 @@ export function GeminiDock({
       {error && (
         <p className="control-error" role="status">
           {error}
+        </p>
+      )}
+      {missedClauses > 0 && (
+        <p className="control-muted" role="status">
+          แปลไม่สำเร็จ {missedClauses} วลีในรอบนี้
         </p>
       )}
       {(heard || line) && (

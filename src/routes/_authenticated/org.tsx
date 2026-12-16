@@ -1,7 +1,7 @@
+import { RelayBrand } from "@/components/RelayBrand";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { RadioTower } from "lucide-react";
 import "@/control-room.css";
 import { AccountMenu } from "@/components/AccountMenu";
 import { Button } from "@/components/ui/button";
@@ -38,12 +38,7 @@ function OrgPage() {
       <div className="mx-auto max-w-6xl">
         <header className="flex items-center justify-between gap-3">
           <Link to="/" className="relay-brand">
-            <span className="relay-brand-mark">
-              <RadioTower size={18} />
-            </span>
-            <span>
-              live<span className="relay-brand-light">{" relay"}</span>
-            </span>
+            <RelayBrand />
           </Link>
           <div className="flex items-center gap-2">
             <Button asChild variant="ghost">

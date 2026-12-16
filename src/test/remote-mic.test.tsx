@@ -140,7 +140,7 @@ it("keeps a connected mic's stream when it re-announces and drops silent mics", 
   let list = upsertMic([], "a", "iPhone", 0);
   list = list.map((m) => ({ ...m, stream }));
   list = upsertMic(list, "a", "iPhone ผู้พูด", 1000);
-  expect(list).toEqual([{ id: "a", name: "iPhone ผู้พูด", stream, seenAt: 1000 }]);
+  expect(list).toEqual([{ id: "a", name: "iPhone ผู้พูด", kind: "mobile", stream, seenAt: 1000 }]);
   expect(dropStaleMics(list, 1000 + MIC_STALE_MS)).toHaveLength(1);
   expect(dropStaleMics(list, 1001 + MIC_STALE_MS)).toHaveLength(0);
 });

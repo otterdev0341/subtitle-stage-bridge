@@ -1,7 +1,19 @@
+import { RelayBrand, RelayMascot } from "@/components/RelayBrand";
 import { useEffect, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowUpRight, Building2, LayoutGrid, List, Monitor, Pencil, Play, Plus, Power, RadioTower, Trash2 } from "lucide-react";
+import {
+  ArrowUpRight,
+  Building2,
+  LayoutGrid,
+  List,
+  Monitor,
+  Pencil,
+  Play,
+  Plus,
+  Power,
+  Trash2,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -156,7 +168,9 @@ function MyRooms() {
   return <main className="relay-home min-h-screen px-5 py-6 sm:px-10 sm:py-9">
     <div className="mx-auto max-w-6xl">
       <header className="flex items-center justify-between gap-3">
-        <Link to="/" className="relay-brand"><span className="relay-brand-mark"><RadioTower size={18} /></span><span>live<span className="relay-brand-light">{" relay"}</span></span></Link>
+          <Link to="/" className="relay-brand">
+            <RelayBrand />
+          </Link>
         <div className="flex items-center gap-2"><Button asChild variant="ghost"><Link to="/org" search={{}}><Building2 size={16} /> องค์กร</Link></Button><AccountMenu /></div>
       </header>
       <section className="relay-rooms">
@@ -171,8 +185,22 @@ function MyRooms() {
           <Button size="icon" variant={view === "card" ? "secondary" : "ghost"} aria-label="มุมมองการ์ด" title="การ์ด" aria-pressed={view === "card"} onClick={() => changeView("card")}><LayoutGrid size={16} /></Button>
           <Button size="icon" variant={view === "table" ? "secondary" : "ghost"} aria-label="มุมมองตาราง" title="ตาราง" aria-pressed={view === "table"} onClick={() => changeView("table")}><List size={16} /></Button>
         </div></div>
-        {rooms.isLoading ? <p className="relay-rooms-empty">กำลังโหลด…</p> : rooms.isError ? <div className="relay-rooms-empty">โหลดห้องไม่สำเร็จ <Button variant="outline" size="sm" onClick={() => void rooms.refetch()}>ลองอีกครั้ง</Button></div> : !rooms.data?.length ? <div className="rooms-empty"><RadioTower size={32} /><p>ยังไม่มีห้อง</p></div> : view === "card" ?
-          <ul className="rooms-card-grid">{rooms.data.map((room) => <li className="rooms-card" key={room.id}>
+          {rooms.isLoading ? (
+            <p className="relay-rooms-empty">กำลังโหลด…</p>
+          ) : rooms.isError ? (
+            <div className="relay-rooms-empty">
+              โหลดห้องไม่สำเร็จ{" "}
+              <Button variant="outline" size="sm" onClick={() => void rooms.refetch()}>
+                ลองอีกครั้ง
+              </Button>
+            </div>
+          ) : !rooms.data?.length ? (
+            <div className="rooms-empty">
+              <RelayMascot className="size-32" />
+              <p>ยังไม่มีห้อง</p>
+            </div>
+          ) : view === "card" ? (
+            <ul className="rooms-card-grid">{rooms.data.map((room) => <li className="rooms-card" key={room.id}>
             <div className="rooms-card-top">
               <div className="rooms-card-lead">
                 <span className="rooms-card-icon"><Monitor size={20} /></span>
@@ -198,7 +226,7 @@ function MyRooms() {
               <Button asChild size="sm" title="Meeting: นำเสนอจากเครื่องนี้พร้อมซับแปล" aria-label={`เปิดโหมด Meeting ${room.name}`}><Link to="/room/$roomId" params={{ roomId: room.id }} search={{ view: "present" }}><Play size={14} /> Meeting</Link></Button>
               <Button asChild size="sm" variant="outline" title="Stage: หลาย Deck, Preview/Program และ TAKE" aria-label={`เปิดโหมด Stage ${room.name}`}><Link to="/room/$roomId" params={{ roomId: room.id }} search={{ view: "director" }}><ArrowUpRight size={14} /> Stage</Link></Button>
             </div>
-          </li>)}</ul> : <div className="rooms-table-scroll"><table className="rooms-table"><thead><tr><th scope="col">ชื่อห้อง</th><th scope="col">สถานะ</th><th scope="col">แก้ไขล่าสุด</th><th scope="col">จัดการ</th></tr></thead><tbody>
+          </li>)}</ul>) : <div className="rooms-table-scroll"><table className="rooms-table"><thead><tr><th scope="col">ชื่อห้อง</th><th scope="col">สถานะ</th><th scope="col">แก้ไขล่าสุด</th><th scope="col">จัดการ</th></tr></thead><tbody>
             {rooms.data.map((room) => <tr key={room.id}><td>{roomName(room)}<span className="rooms-item-id">{room.id.slice(0, 8).toUpperCase()}</span></td><td><RoomStatus open={room.is_open} /></td><td className="rooms-item-date">{updated(room)}</td><td>{tableControls(room)}</td></tr>)}
           </tbody></table></div>}
       </section>

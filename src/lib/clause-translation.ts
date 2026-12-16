@@ -95,13 +95,10 @@ export class InOrderPublisher<T> {
 
   add(work: Promise<T | null>) {
     const epoch = this.epoch;
+    // Attach immediately, even while an earlier clause is still in flight.
+    const result = work.catch(() => null);
     this.tail = this.tail.then(async () => {
-      let value: T | null = null;
-      try {
-        value = await work;
-      } catch {
-        value = null;
-      }
+      const value = await result;
       if (value !== null && epoch === this.epoch) this.publish(value);
     });
     return this.tail;
@@ -109,6 +106,31 @@ export class InOrderPublisher<T> {
 
   reset() {
     this.epoch++;
+    this.tail = Promise.resolve();
+  }
+}
+
+// One deadline per request (including transport), measured from dispatch, never queue position.
+export const CLAUSE_DEADLINE_MS = 8000;
+export async function requestClause<T>(
+  run: AbortSignal,
+  request: (signal: AbortSignal) => Promise<T>,
+): Promise<T> {
+  run.throwIfAborted();
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  run.addEventListener("abort", abort, { once: true });
+  const timer = setTimeout(abort, CLAUSE_DEADLINE_MS);
+  const cancelled = new Promise<never>((_, reject) => {
+    controller.signal.addEventListener("abort", () => reject(new Error("หมดเวลารอคำแปล")), {
+      once: true,
+    });
+  });
+  try {
+    return await Promise.race([request(controller.signal), cancelled]);
+  } finally {
+    clearTimeout(timer);
+    run.removeEventListener("abort", abort);
   }
 }
 
@@ -123,7 +145,11 @@ export function rollingLine(previous: string[], next: string, maxChars = 140): s
   const targetChars = Math.max(40, Math.floor(maxChars * 0.62));
   while (lines.length > 1 && lines.join(" ").length > maxChars) {
     lines.shift();
-    if (lines.length > 1 && lines.join(" ").length > targetChars && /[.?!。？！]$/.test(lines[0] ?? "")) {
+    if (
+      lines.length > 1 &&
+      lines.join(" ").length > targetChars &&
+      /[.?!。？！]$/.test(lines[0] ?? "")
+    ) {
       lines.shift();
     }
   }

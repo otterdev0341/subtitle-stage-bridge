@@ -1,3 +1,4 @@
+import { RelayMascot } from "@/components/RelayBrand";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "@tanstack/react-router";
@@ -17,6 +18,7 @@ import { useRoomSync } from "@/lib/account-sync";
 import { useRoomWallet } from "@/hooks/use-room-wallet";
 import { WalletBadge } from "./WalletBadge";
 import { AccountMenu } from "@/components/AccountMenu";
+import type { Pair } from "@/lib/flex-direction";
 import { defaultCaption, publishCaption, type CaptionTrack } from "@/lib/captions";
 import { DEFAULT_HOLD_TEXTS, HOLD_KEY, type HoldTexts } from "@/lib/stage-layout";
 import {
@@ -158,13 +160,13 @@ export function PresentMode({ roomId }: { roomId: string }) {
     return () => window.removeEventListener("beforeunload", warn);
   }, [live]);
 
-  const publish = useCallback((source: string, text: string) => {
+  const publish = useCallback((source: string, text: string, pair: Pair = translation.current) => {
     setCaption((current) =>
       publishCaption(
         {
           ...current,
-          sourceLanguage: translation.current.source,
-          targetLanguage: translation.current.target,
+          sourceLanguage: pair.source,
+          targetLanguage: pair.target,
         },
         source,
         text,
@@ -200,6 +202,7 @@ export function PresentMode({ roomId }: { roomId: string }) {
     <main className="present-mode">
       <header className="present-header">
         <Link to="/rooms" className="control-brand" title="กลับไปห้องของฉัน">
+          <RelayMascot className="control-brand-mascot" />
           live <span>relay</span>
         </Link>
         <strong>

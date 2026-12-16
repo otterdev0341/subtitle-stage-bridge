@@ -1,6 +1,7 @@
+import { RelayBrand, RelayMascot } from "@/components/RelayBrand";
 import { useEffect, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { RadioTower, ShieldCheck, Sparkles } from "lucide-react";
+import { ShieldCheck, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -98,14 +99,10 @@ function AuthPage() {
     <main className="relay-auth">
       <aside className="relay-auth-aside">
         <Link to="/" className="relay-brand relay-brand-inverse">
-          <span className="relay-brand-mark">
-            <RadioTower size={18} />
-          </span>
-          <span>
-            live<span className="relay-brand-light">{" relay"}</span>
-          </span>
+          <RelayBrand />
         </Link>
         <div className="relay-auth-aside-body">
+          <RelayMascot className="relay-auth-mascot" />
           <p className="relay-hero-kicker">
             <span className="relay-hero-kicker-dot" /> LIVE STAGE &amp; TRANSLATION
           </p>
@@ -133,12 +130,8 @@ function AuthPage() {
 
       <div className="relay-auth-card">
         <Link to="/" className="relay-brand relay-auth-card-brand">
-          <span className="relay-brand-mark">
-            <RadioTower size={18} />
-          </span>
-          <span>
-            live<span className="relay-brand-light">{" relay"}</span>
-          </span>
+          <RelayBrand />
+          <RelayMascot className="relay-auth-mobile-mascot" />
         </Link>
 
         {mode !== "forgot" && (

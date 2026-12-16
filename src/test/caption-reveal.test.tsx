@@ -50,3 +50,24 @@ describe("caption reveal", () => {
     expect(out).toBe("Brand new line");
   });
 });
+
+it("advances under rapid revisions and catches up with a burst within the lag budget", () => {
+  vi.useFakeTimers();
+  let out = "";
+  function Probe({ text }: { text: string }) {
+    out = useRevealedText(text, "a", "en");
+    return null;
+  }
+  const view = render(<Probe text="Start" />);
+  let text = "Start";
+  for (let i = 0; i < 12; i++) {
+    text += ` word${i}`;
+    view.rerender(<Probe text={text} />);
+    act(() => vi.advanceTimersByTime(40));
+  }
+  expect(out).toContain("word1");
+  text += " more".repeat(65);
+  view.rerender(<Probe text={text} />);
+  act(() => vi.advanceTimersByTime(REVEAL_MAX_LAG_MS));
+  expect(out).toBe(text);
+});

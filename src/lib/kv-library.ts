@@ -1,4 +1,4 @@
-import type { HoldSlideId, HoldTexts } from "./stage-layout";
+import type { HoldSlideId, HoldTexts, StageLayout } from "./stage-layout";
 
 export type KvCategory = "hold" | "speaker" | "intermission";
 
@@ -92,6 +92,23 @@ export function resolutionBadge(v: Pick<KvVariant, "width" | "height" | "aspectL
 export function activeKvVariant(item: KvItem): KvVariant | undefined {
   if (!item.variants.length) return undefined;
   return item.variants.find((v) => v.id === item.activeVariantId) ?? item.variants[0];
+}
+
+/** Program can still show an older revision after restoring a session or syncing the library. */
+export function liveKvItem(items: KvItem[], program: StageLayout): KvItem | undefined {
+  const { hold } = program;
+  if (program.blackout || hold?.target !== "stage") return;
+  const item = items.find((kv) => (hold.kvId ? kv.id === hold.kvId : kv.builtInHoldId === hold.id));
+  if (!item) return;
+  const image = hold.customImage ?? (hold.kvId ? undefined : program.holdImages?.[hold.id]);
+  if (image !== activeKvVariant(item)?.url) return;
+  if (!image) {
+    const text = program.holdTexts[hold.id];
+    const title = hold.customTitle ?? text.title;
+    const subtitle = hold.customSubtitle ?? (hold.kvId ? "" : text.subtitle);
+    if (title !== item.title || subtitle !== item.subtitle) return;
+  }
+  return item;
 }
 
 export function sortKvItems(items: KvItem[]): KvItem[] {

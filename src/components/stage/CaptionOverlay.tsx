@@ -31,29 +31,31 @@ export function CaptionOverlay({ track }: { track: CaptionTrack | undefined }) {
   const shown = visible ? track : animation === "none" ? undefined : retained;
   const isTypewriter = animation === "typewriter";
   const revealed = useTypewriterReveal(
-    shown?.text ?? "",
+    isTypewriter ? (shown?.text ?? "") : "",
     shown?.segmentId ?? "",
     shown?.targetLanguage,
     isTypewriter,
   );
   const revealedSource = useTypewriterReveal(
-    shown?.source ?? "",
+    isTypewriter && shown?.style.bilingual ? shown.source : "",
     shown?.segmentId ?? "",
     shown?.sourceLanguage,
     isTypewriter,
   );
   const mainTextRef = useRef<HTMLParagraphElement | null>(null);
+  const sourceTextRef = useRef<HTMLParagraphElement | null>(null);
   useEffect(() => {
-    const el = mainTextRef.current;
-    if (el && el.scrollHeight > el.clientHeight) {
-      el.scrollTop = el.scrollHeight;
+    for (const el of [mainTextRef.current, sourceTextRef.current]) {
+      if (el && el.scrollHeight > el.clientHeight) el.scrollTop = el.scrollHeight;
     }
-  }, [revealed.text]);
+  }, [revealed.text, revealedSource.text, shown?.text, shown?.source]);
   if (!shown || !shown.text) return null;
   const appearance = { ...defaultCaption().style, ...shown.style };
   const isTop = appearance.position === "top";
   const style: CSSProperties & { "--caption-lines": number } = {
-    ...(isTop ? { top: `${appearance.bottom}%`, bottom: "auto" } : { bottom: `${appearance.bottom}%` }),
+    ...(isTop
+      ? { top: `${appearance.bottom}%`, bottom: "auto" }
+      : { bottom: `${appearance.bottom}%` }),
     fontSize: `${appearance.fontSize / 19.2}cqw`,
     background: `rgb(14 28 23 / ${Math.max(appearance.background - 6, 45)}%)`,
     "--caption-lines": appearance.maxLines,
@@ -65,16 +67,12 @@ export function CaptionOverlay({ track }: { track: CaptionTrack | undefined }) {
     >
       {appearance.showLogo && (
         <div className="control-caption-logo-slot" aria-hidden="true">
-          <img
-            src="/subtitle-logo.png"
-            alt="Subtitle Logo"
-            className="control-caption-logo"
-          />
+          <img src="/subtitle-logo.png" alt="Subtitle Logo" className="control-caption-logo" />
         </div>
       )}
       <div className="control-caption-body">
         {appearance.bilingual && shown.source && (
-          <p lang={shown.sourceLanguage} className="control-caption-original">
+          <p ref={sourceTextRef} lang={shown.sourceLanguage} className="control-caption-original">
             {isTypewriter ? (
               <>
                 {revealedSource.settled}
@@ -85,7 +83,7 @@ export function CaptionOverlay({ track }: { track: CaptionTrack | undefined }) {
                 )}
               </>
             ) : (
-              revealedSource.text || shown.source
+              shown.source
             )}
           </p>
         )}
@@ -100,7 +98,7 @@ export function CaptionOverlay({ track }: { track: CaptionTrack | undefined }) {
               )}
             </>
           ) : (
-            revealed.text
+            shown.text
           )}
         </p>
       </div>

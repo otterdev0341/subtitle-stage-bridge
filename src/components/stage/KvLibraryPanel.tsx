@@ -344,7 +344,7 @@ export function KvLibraryPanel({
           <tbody>
             {visibleItems.map((item, rowIndex) => {
               const active = activeKvVariant(item);
-              const isLive = activeHoldId === item.id || activeHoldId === item.builtInHoldId;
+              const isLive = activeHoldId === item.id;
               const isDragOver = dragOverId === item.id && dragId !== item.id;
               return (
                 <tr

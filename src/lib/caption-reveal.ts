@@ -74,9 +74,13 @@ export function useTypewriterReveal(
   const shownRef = useRef(revealNewSegment ? "" : text);
   const segmentRef = useRef(segment);
   const keyRef = useRef(0);
+  // Revisions may arrive faster than a word can be read. Keep the next beat
+  // across effect cleanups so a busy stream cannot postpone it indefinitely.
+  const nextBeat = useRef<number | null>(null);
   useEffect(() => {
     const isNewSegment = segmentRef.current !== segment;
     if (isNewSegment) {
+      nextBeat.current = null;
       segmentRef.current = segment;
       if (!revealNewSegment) {
         shownRef.current = text;
@@ -89,6 +93,7 @@ export function useTypewriterReveal(
     let from = isNewSegment ? 0 : resumePoint(shownRef.current, text);
     const stops = wordStops(text, from, lang);
     if (!stops.length) {
+      nextBeat.current = null;
       const full = text.slice(0, from);
       shownRef.current = full;
       setState({ settled: full, fresh: "", freshKey: keyRef.current });
@@ -108,13 +113,24 @@ export function useTypewriterReveal(
       setState({ settled: base, fresh: "", freshKey: keyRef.current });
     }
     if (!stops.length) {
+      nextBeat.current = null;
       setTyping(false);
       return;
     }
     setTyping(true);
     let timer = 0;
+    // Keep a fixed cadence for this batch. For large bursts reveal several
+    // whole words per beat, so the entire batch fits in the lag budget.
+    const interval = Math.floor(revealDelay(stops.length));
+    const batch = Math.ceil(stops.length / Math.floor(REVEAL_MAX_LAG_MS / interval));
+    const schedule = () => {
+      const now = Date.now();
+      nextBeat.current = Math.min(nextBeat.current ?? Infinity, now + interval);
+      timer = window.setTimeout(step, Math.max(0, nextBeat.current - now));
+    };
     const step = () => {
-      const next = stops.shift();
+      nextBeat.current = null;
+      const next = stops.splice(0, batch).at(-1);
       if (next === undefined) {
         setTyping(false);
         return;
@@ -126,12 +142,12 @@ export function useTypewriterReveal(
       shownRef.current = settled + fresh;
       setState({ settled, fresh, freshKey: ++keyRef.current });
       if (stops.length) {
-        timer = window.setTimeout(step, revealDelay(stops.length));
+        schedule();
       } else {
         setTyping(false);
       }
     };
-    timer = window.setTimeout(step, revealDelay(stops.length));
+    schedule();
     return () => window.clearTimeout(timer);
   }, [text, segment, lang, revealNewSegment]);
   return {

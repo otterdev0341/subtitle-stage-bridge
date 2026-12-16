@@ -111,6 +111,8 @@ describe("caption presentation", () => {
     expect(screen.getByText("Alongside B")).toBeTruthy();
   });
   it("keeps presentation full-screen when captions are off/empty and docks with fixed line height when visible", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(1000);
     const empty = defaultCaption();
     empty.text = "";
     empty.visible = false;

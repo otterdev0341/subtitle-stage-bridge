@@ -1,6 +1,7 @@
 import { SOURCES, sourceTitle } from "@/lib/sources";
 import { captionIsVisible, defaultCaption } from "@/lib/captions";
 import { ensureKvImageLoaded, isKvImageReady } from "@/lib/kv-preload";
+import { StageTime } from "./StageTimer";
 import { CaptionOverlay } from "./CaptionOverlay";
 import { HtmlArtifactFrame } from "./HtmlArtifactFrame";
 import * as React from "react";
@@ -23,74 +24,60 @@ function useHoldTransition(
   cut: boolean,
   durationMs = 450,
 ) {
-  const [shown, setShown] = useState(hold);
-  const [prevShown, setPrevShown] = useState<StageLayout["hold"]>(null);
+  // Snapshot the exact slide so loading a new image cannot change the outgoing one.
+  // A text-only KV is independent of the built-in "title" shortcut's image.
+  const id = hold?.id;
+  const target = hold?.target;
+  const kvId = hold?.kvId;
+  const customTitle = hold?.customTitle;
+  const customSubtitle = hold?.customSubtitle;
+  const image = hold?.customImage ?? (id && !kvId ? holdImages?.[id] : undefined);
+  const next = React.useMemo(
+    () =>
+      id && target ? { id, target, kvId, customTitle, customSubtitle, customImage: image } : null,
+    [id, target, kvId, customTitle, customSubtitle, image],
+  );
+  const [shown, setShown] = useState(() =>
+    next?.customImage && !isKvImageReady(next.customImage) ? null : next,
+  );
+  const [prevShown, setPrevShown] = useState<typeof next>(null);
   const [leaving, setLeaving] = useState(false);
   const shownRef = useRef(shown);
-  shownRef.current = shown;
-  const requestedKeyRef = useRef("");
-
-  const nextImg = hold ? (hold.customImage ?? holdImages?.[hold.id]) : undefined;
-  const nextKey = hold
-    ? `${hold.id}|${hold.target}|${hold.kvId ?? ""}|${nextImg ?? ""}|${hold.customTitle ?? ""}`
-    : "";
 
   useEffect(() => {
     let cancelled = false;
-    let clearPrevTimer: number | undefined;
-    let leaveTimer: number | undefined;
-    requestedKeyRef.current = nextKey;
-
-    const commitNext = () => {
-      // Criteria: only transition if this loaded KV still matches the latest requested KV.
-      if (cancelled || requestedKeyRef.current !== nextKey) return;
-      const current = shownRef.current;
-      if (!cut && current) {
+    let timer: number | undefined;
+    const current = shownRef.current;
+    const show = (slide: typeof next) => {
+      if (cancelled) return;
+      shownRef.current = slide;
+      setShown(slide);
+      if (!cut && current && slide && current !== slide) {
         setPrevShown(current);
-        clearPrevTimer = window.setTimeout(() => {
-          if (!cancelled) setPrevShown(null);
-        }, durationMs + 50);
-      } else {
-        setPrevShown(null);
+        timer = window.setTimeout(() => setPrevShown(null), durationMs + 50);
       }
-      setShown(hold);
-      setLeaving(false);
     };
-
-    if (hold) {
-      // Criteria check: if the exact requested KV image is already decoded in the preload cache,
-      // transition immediately; otherwise wait until this exact image finishes loading & decoding.
-      if (!nextImg || isKvImageReady(nextImg)) {
-        commitNext();
-      } else {
-        void ensureKvImageLoaded(nextImg).then(() => {
-          commitNext();
-        });
-      }
-      return () => {
-        cancelled = true;
-        if (clearPrevTimer) window.clearTimeout(clearPrevTimer);
-      };
-    }
 
     setPrevShown(null);
-    if (cut) {
-      setShown(null);
-      setLeaving(false);
-      return undefined;
-    }
-    setLeaving(true);
-    leaveTimer = window.setTimeout(() => {
-      if (!cancelled) {
-        setShown(null);
+    setLeaving(false);
+    if (!next && current && !cut) {
+      setLeaving(true);
+      timer = window.setTimeout(() => {
+        show(null);
         setLeaving(false);
-      }
-    }, durationMs);
+      }, durationMs);
+    } else if (next?.customImage && !isKvImageReady(next.customImage)) {
+      void ensureKvImageLoaded(next.customImage).then((ok) => {
+        show(ok ? next : { ...next, customImage: undefined });
+      });
+    } else {
+      show(next);
+    }
     return () => {
       cancelled = true;
-      if (leaveTimer) window.clearTimeout(leaveTimer);
+      window.clearTimeout(timer);
     };
-  }, [nextKey, nextImg, cut, durationMs]);
+  }, [next, cut, durationMs]);
 
   return { shown, prevShown, leaving };
 }
@@ -262,10 +249,11 @@ export function StageCanvas({
     "--caption-lines": captionAppearance.maxLines,
     "--caption-extra-space": `${captionExtraSpace}em`,
   } as React.CSSProperties;
-  // Only dock & shrink the presentation frame when a subtitle is actually visible;
-  // keep full-screen 100% presentation when subtitles are off or empty.
+  // In corner mode both overlays float above the full-size media, including during KV transitions.
   const hasVisibleCaption = !!layout.captions && captionIsVisible(layout.captions);
-  const dockCaptions = !editable && showCaptions && hasVisibleCaption;
+  const stageTimer = !editable && !layout.blackout && layout.timer?.visible ? layout.timer : null;
+  const cornerTimer = stageTimer && stageTimer.placement !== "strip" ? stageTimer : null;
+  const dockCaptions = !editable && showCaptions && !cornerTimer && (hasVisibleCaption || !!stageTimer);
 
   const stageLayers = (
     <>
@@ -323,7 +311,8 @@ export function StageCanvas({
                 <HoldSlide
                   id={shown.id}
                   texts={layout.holdTexts}
-                  image={shown.customImage ?? layout.holdImages?.[shown.id]}
+                  image={shown.customImage}
+                  override={shown}
                 />
               </div>
             )}
@@ -389,7 +378,8 @@ export function StageCanvas({
           <HoldSlide
             id={prevShown.id}
             texts={layout.holdTexts}
-            image={prevShown.customImage ?? layout.holdImages?.[prevShown.id]}
+            image={prevShown.customImage}
+            override={prevShown}
           />
         </div>
       )}
@@ -401,7 +391,8 @@ export function StageCanvas({
           <HoldSlide
             id={shown.id}
             texts={layout.holdTexts}
-            image={shown.customImage ?? layout.holdImages?.[shown.id]}
+            image={shown.customImage}
+            override={shown}
           />
         </div>
       )}
@@ -422,30 +413,32 @@ export function StageCanvas({
           } as React.CSSProperties
         }
       >
-        {dockCaptions ? (
-          <div
-            className={`relay-stage-dock-layout${layout.captions?.style.position === "top" ? " is-caption-top" : ""}`}
-          >
-            <div className="relay-stage-dock-media">
-              <div
-                className="relay-stage-dock-viewport"
-                style={{ aspectRatio: `${layout.aspect.w} / ${layout.aspect.h}` }}
-              >
-                {stageLayers}
-                {stageHoldOverlay}
-              </div>
-            </div>
-            <div className="relay-stage-caption-dock" style={captionDockStyle}>
-              <CaptionOverlay track={layout.captions} />
+        {/* Preserve video and HTML deck instances when the strip opens or closes. */}
+        <div className={dockCaptions
+          ? `relay-stage-dock-layout${captionAppearance.position === "top" ? " is-caption-top" : ""}`
+          : `relay-stage-undocked${cornerTimer && captionAppearance.position === "top" ? " has-top-timer" : ""}`}>
+          <div className="relay-stage-dock-media">
+            <div className="relay-stage-dock-viewport"
+              style={{ aspectRatio: `${layout.aspect.w} / ${layout.aspect.h}` }}>
+              {stageLayers}
+              {stageHoldOverlay}
+              {cornerTimer && (
+                <div className="stage-time-corner">
+                  <StageTime timer={cornerTimer} />
+                </div>
+              )}
             </div>
           </div>
-        ) : (
-          <>
-            {stageLayers}
-            {stageHoldOverlay}
-            {showCaptions && <CaptionOverlay track={layout.captions} />}
-          </>
-        )}
+          {dockCaptions ? (
+            <div
+              className={`relay-stage-caption-dock${stageTimer ? " has-time" : ""}${stageTimer && !layout.captions?.visible ? " time-only" : ""}`}
+              style={captionDockStyle}
+            >
+              <CaptionOverlay track={layout.captions} />
+              {stageTimer && <StageTime timer={stageTimer} />}
+            </div>
+          ) : showCaptions && <CaptionOverlay track={layout.captions} />}
+        </div>
         {guides && (
           <div
             className={`relay-content-guide${editMode === "content" ? " is-editing" : ""}`}

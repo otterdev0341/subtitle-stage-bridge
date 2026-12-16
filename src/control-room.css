@@ -24,10 +24,18 @@
   box-shadow: 0 10px 30px -22px rgb(20 43 34 / 18%);
 }
 .control-brand {
+  white-space: nowrap;
   font-weight: 750;
   font-size: 20px;
   text-decoration: none;
   color: #075330;
+}
+.control-brand-mascot {
+  display: inline-block;
+  width: 38px;
+  height: 38px;
+  margin-inline-end: 6px;
+  vertical-align: middle;
 }
 .control-brand span {
   font-weight: 400;
@@ -2102,7 +2110,6 @@ body:has(.present-mode) {
 
 .kv-pinned-card:hover {
   border-color: #d96c87;
-  transform: translateY(-2px);
 }
 
 .kv-pinned-card.is-live {
@@ -3093,7 +3100,6 @@ body:has(.present-mode) {
 }
 
 .control-dock-hover-card:hover:not(:disabled) {
-  transform: translateY(-2px);
   border-color: rgb(246 203 212 / 55%);
   background: rgb(255 255 255 / 14%);
 }
@@ -3958,3 +3964,585 @@ body:has(.present-mode) {
   box-shadow: 0 14px 36px -22px rgb(12 36 26 / 35%);
   background: #0d1d17;
 }
+
+/* Stage status, audio and scene controls stay in separate groups. */
+.control-summary.is-slim {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  border-radius: 18px;
+  gap: 10px 24px;
+}
+.control-audio-summary,
+.control-preview-toggle {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.control-audio-summary {
+  max-inline-size: 28rem;
+}
+.control-slim-left,
+.control-state-pill,
+.control-audio-summary {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.control-room .control-autolive-toggle {
+  margin: 0;
+  flex-direction: row;
+  padding: 8px 10px;
+}
+.control-room .control-take {
+  padding: 12px 20px;
+}
+.control-monitor-grid,
+.live-lower-grid {
+  gap: 16px;
+}
+.control-monitor-grid > .control-card,
+.live-lower-grid > .control-card {
+  padding: 16px;
+  margin-bottom: 0;
+}
+.control-room .control-section-heading h2 {
+  margin: 0;
+}
+.control-monitor-grid .control-section-heading,
+.control-monitor-grid .control-program > h2 {
+  margin-bottom: 10px;
+}
+.control-monitor-grid .control-muted {
+  margin-bottom: 0;
+  overflow-wrap: anywhere;
+}
+.control-program .relay-stage-frame {
+  outline: 2px solid #c33d31;
+}
+.control-preview-toggle {
+  cursor: pointer;
+  min-height: 44px;
+  font-weight: 700;
+  font-size: 14px;
+}
+.live-lower-grid {
+  margin-block: 16px;
+}
+.live-decks-compact {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 188px), 1fr));
+}
+.live-deck-chip-info strong {
+  white-space: nowrap;
+}
+.live-deck-go-btn:disabled {
+  opacity: 1;
+  color: #52685b;
+  background: transparent;
+  border-color: transparent;
+}
+.kv-pinned-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 254px), 1fr));
+  gap: 8px;
+}
+.kv-pinned-card {
+  min-width: 0;
+}
+.control-show-dock .control-dock-header {
+  gap: 8px 16px;
+}
+.control-dock-chip,
+.control-dock-hover-action {
+  min-height: 32px;
+}
+.control-dock-hover-action:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.control-show-dock :focus-visible {
+  outline: 2px solid #86e3ab;
+  outline-offset: 1px;
+}
+.control-dock-hover-meta strong svg {
+  display: inline-block;
+  margin-inline-end: 4px;
+}
+.control-dock-hover-head,
+.control-dock-hover-title {
+  flex-wrap: wrap;
+}
+.control-dock-hover-title strong {
+  white-space: normal;
+}
+/* Preserve the hover bridge across the 10px gap on taller viewports. */
+@media (max-height: 500px) {
+  .control-dock-hover-panel {
+    max-height: calc(100dvh - 108px);
+    overflow-y: auto;
+  }
+  .control-dock-hover-panel::after {
+    display: none;
+  }
+}
+.control-dock-hover-strip {
+  overscroll-behavior: contain;
+  padding: 4px;
+}
+@media (max-width: 1130px) {
+  .control-summary.is-slim {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .control-take-group {
+    grid-column: 1 / -1;
+    justify-content: flex-end;
+  }
+  .control-take-group > span {
+    margin-inline-end: auto;
+  }
+}
+@media (max-width: 860px) {
+  .control-main {
+    padding-inline: 12px;
+  }
+  .control-show-dock {
+    width: 100%;
+    padding: 8px;
+    border-radius: 18px;
+  }
+  .control-show-dock .control-dock-header {
+    justify-content: center;
+  }
+  .mini-live-pip {
+    bottom: 134px;
+  }
+  .mini-live-pip.is-hover-open,
+  .mini-live-pip.is-hover-compact {
+    z-index: 44;
+  }
+}
+@media (max-width: 767px) {
+  .control-header {
+    position: static;
+    padding: 10px 12px;
+  }
+  .control-summary.is-slim {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 12px;
+    gap: 8px;
+  }
+  .control-audio-summary,
+  .control-take-group {
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .control-room .control-take {
+    min-height: 44px;
+    padding: 10px 16px;
+  }
+  .control-monitor-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .control-monitor-grid > .control-card,
+  .live-lower-grid > .control-card {
+    padding: 12px;
+  }
+  .control-monitor-grid .control-preview {
+    padding-block: 4px;
+  }
+  .control-preview .control-section-heading {
+    margin: 0;
+  }
+  .control-show-dock .control-dock-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  .control-dock-nav {
+    justify-content: flex-start;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scroll-padding-inline: 8px;
+    scrollbar-width: thin;
+    border-radius: 12px !important;
+  }
+  .control-dock-nav [role="tab"],
+  .control-dock-chip,
+  .control-dock-hover-action {
+    min-height: 44px;
+  }
+  .control-dock-chip kbd,
+  .control-take kbd {
+    display: none;
+  }
+  .control-dock-quick {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .control-dock-chip {
+    padding-inline: 6px;
+    justify-content: center;
+    white-space: nowrap;
+  }
+  .control-dock-hover-panel {
+    width: calc(100vw - 24px);
+    max-height: calc(100dvh - 160px);
+    padding: 10px;
+  }
+  .control-dock-hover-head {
+    gap: 4px;
+    margin-bottom: 4px;
+  }
+  .control-dock-hover-actions {
+    flex-wrap: wrap;
+    flex-shrink: 1;
+  }
+  .control-dock-hover-card {
+    flex-basis: min(150px, 48%);
+  }
+  .control-dock-hover-kbd {
+    display: none;
+  }
+  .control-dock-hover-thumb-text {
+    padding-block-end: 18px;
+  }
+}
+@media (max-width: 420px) {
+  .control-take-group > span {
+    width: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .control-dock-hover-panel,
+  .control-caption.caption-typewriter,
+  .caption-fresh-word {
+    animation: none;
+  }
+}
+
+/* Shared subtitle and timer strip. Keep a fixed clock column when the digits change. */
+.relay-stage-caption-dock.has-time {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 22%;
+  gap: 1.5cqw;
+  min-height: 8.4cqw;
+  padding: 0.65cqw 3% 1.15cqw;
+}
+.relay-stage-caption-dock.has-time.time-only {
+  flex-basis: 8.4cqw;
+  height: 8.4cqw;
+}
+.relay-stage-caption-dock.has-time .control-caption {
+  top: auto !important;
+  min-width: 0;
+  max-width: 100%;
+  border-radius: 1cqw !important;
+}
+.stage-time {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.relay-stage-caption-dock .stage-time {
+  grid-column: 2;
+  grid-row: 1;
+  display: grid;
+  gap: 0.25cqw;
+  justify-items: center;
+  padding: 0.42cqw;
+  border-radius: 0.85cqw;
+  font-size: 1.65cqw;
+  line-height: 1.2;
+}
+.relay-stage-caption-dock .stage-time strong {
+  font-size: 3.9cqw;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+}
+.stage-time-controls .is-warning,
+.relay-stage-box .stage-time.is-warning:not(.is-custom) > * {
+  color: #ffda79;
+}
+.stage-time-controls .is-danger,
+.relay-stage-box .stage-time.is-danger:not(.is-custom) > * {
+  color: #ff9595;
+}
+.control-dock-hover-panel.is-timer {
+  width: min(430px, calc(100vw - 24px));
+  padding: 12px;
+}
+.stage-time-controls {
+  display: grid;
+  gap: 10px;
+  padding: 3px;
+  max-height: calc(100dvh - 186px);
+  overflow: auto;
+  color: #f4faf6;
+  font-size: 13px;
+}
+.stage-time-controls [role="group"],
+.stage-time-controls form,
+.stage-time-transport {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.stage-time-controls button,
+.stage-time-controls input {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 5px 10px;
+  font-weight: 600;
+  color: inherit;
+  background: rgb(255 255 255 / 8%);
+  border: 1px solid rgb(255 255 255 / 21%);
+  border-radius: 12px;
+  cursor: pointer;
+}
+.control-room .stage-time-controls .stage-time-duration label input:focus {
+  outline: 2px solid #86e3ab;
+  outline-offset: 1px;
+}
+.stage-time-controls button:hover {
+  background: rgb(255 255 255 / 16%);
+}
+.stage-time-controls button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.stage-time-controls [role="group"] button {
+  flex: 1;
+  white-space: nowrap;
+}
+.stage-time-controls button[aria-pressed="true"] {
+  color: #321e25;
+  background: #f6cbd4;
+}
+.stage-time-controls .stage-time-start,
+.stage-time-controls .stage-time-start:hover {
+  background: #166744;
+  border-color: #6abc91;
+}
+.stage-time-transport strong {
+  margin-inline-end: auto;
+  font-size: 30px;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+.stage-time-duration {
+  display: grid;
+  gap: 8px;
+}
+.stage-time-controls form {
+  justify-content: space-between;
+}
+.stage-time-controls form button {
+  min-width: 5.6em;
+  white-space: nowrap;
+}
+.control-room .stage-time-controls .stage-time-duration label input {
+  width: 4.1em;
+  background: rgb(255 255 255 / 9%);
+  color: #fff;
+  border-color: rgb(255 255 255 / 30%);
+  padding: 5px 6px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  cursor: text;
+}
+.control-room .stage-time-controls label {
+  flex-direction: row;
+  align-items: center;
+  margin: 0;
+  white-space: nowrap;
+}
+.stage-time-controls .stage-time-visibility {
+  justify-content: flex-start;
+}
+.stage-time-visibility b {
+  margin-left: auto;
+}
+@media (max-width: 1000px) {
+  .control-time-chip .stage-time { display: none; }
+}
+@media (max-width: 767px) {
+  .stage-time-controls button, .stage-time-controls input {
+    min-height: 44px;
+    padding-inline: 6px;
+  }
+}
+@media (max-width: 390px) {
+  .control-time-chip svg, .stage-time-controls button svg { display: none; }
+  .stage-time-controls { font-size: 12px; }
+  .control-room .stage-time-controls .stage-time-duration label input { width: 3.4em; }
+  .stage-time-transport strong { font-size: 23px; }
+}
+.relay-stage-undocked,
+.relay-stage-undocked > .relay-stage-dock-media,
+.relay-stage-undocked .relay-stage-dock-viewport {
+  display: contents;
+}
+
+/* Anchor the timer to the stage, not the surrounding monitor or letterbox. */
+.stage-time-corner {
+  position: absolute;
+  top: 2.5%;
+  right: 1.6%;
+  z-index: 31;
+  pointer-events: none;
+  user-select: none;
+}
+.stage-time-corner .stage-time {
+  display: grid;
+  justify-items: center;
+  gap: 0.16cqw;
+  padding: 0.55cqw 1cqw;
+  border-radius: 0.85cqw;
+  text-shadow: 0 0.04em 0.12em rgb(0 0 0 / 12%);
+  font-size: 1.18cqw;
+  line-height: 1.2;
+}
+.stage-time-corner strong {
+  font-size: 2.85cqw;
+  letter-spacing: -0.02em;
+  line-height: 1.04;
+}
+.relay-stage-undocked.has-top-timer > .control-caption {
+  right: 19%;
+}
+
+.stage-time-colors {
+  border-block: 1px solid rgb(255 255 255 / 15%);
+}
+.stage-time-colors summary,
+.stage-time-pickers,
+.stage-time-apply {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.stage-time-colors summary {
+  cursor: pointer;
+  padding: 6px 0;
+  font-weight: 600;
+}
+.stage-time-colors summary::after {
+  content: "";
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  width: 7px;
+  height: 7px;
+  margin-inline: 4px;
+  transform: rotate(45deg);
+}
+.stage-time-colors[open] summary::after { transform: rotate(225deg); }
+.stage-time-sample {
+  margin-left: auto;
+  border-radius: 7px;
+  background: repeating-conic-gradient(#9faea7 0 25%, #d7e2db 0 50%) 0 / 10px 10px;
+  overflow: hidden;
+}
+.stage-time-sample b {
+  display: block;
+  padding: 3px 9px;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.stage-time-pickers, .stage-time-apply {
+  justify-content: space-between;
+  padding-block: 6px 10px;
+}
+.control-room .stage-time-controls .stage-time-pickers input[type="color"] {
+  width: 34px;
+  height: 34px;
+  padding: 2px;
+  min-height: 0;
+  border-radius: 9px;
+  border: 1px solid rgb(255 255 255 / 32%);
+  background: rgb(255 255 255 / 8%);
+}
+.stage-time-pickers input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+.stage-time-pickers input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 6px; }
+.stage-time-pickers input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+  padding: 0;
+}
+.stage-time-colors input { accent-color: #91e3b0; }
+.stage-time-colors input:disabled { opacity: 0.4; cursor: default; }
+.control-room .stage-time-controls .stage-time-opacity input[type="range"] {
+  width: auto;
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+}
+.stage-time-opacity span { min-width: 4ch; text-align: right; font-variant-numeric: tabular-nums; }
+.control-room .stage-time-controls .stage-time-colors input:focus-visible {
+  outline: 2px solid #86e3ab;
+  outline-offset: 1px;
+}
+@media (max-width: 390px) {
+  .control-room .stage-time-controls .stage-time-pickers > label {
+    flex-direction: column;
+    justify-content: center;
+    min-width: 0;
+    gap: 4px;
+    flex: 1;
+  }
+  .stage-time-pickers input[type="checkbox"] { margin-block: 9px; }
+}
+
+.control-room .stage-time-colors summary::before { content: none; }
+.control-room .stage-time-colors summary:hover { color: #b7f1cf; }
+.stage-time-color {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.control-room .stage-time-colors .stage-time-color input[type="text"] {
+  background: rgb(255 255 255 / 8%);
+  color: white;
+  border: 1px solid rgb(255 255 255 / 25%);
+  font: 13px ui-monospace, monospace;
+  padding: 4px;
+  width: 100%;
+  max-width: 8em;
+  min-height: 30px;
+  text-align: center;
+  cursor: text;
+}
+.stage-time.is-custom.is-warning:not(.is-compact) { box-shadow: inset 0 -0.3cqw #ffda79; }
+.stage-time.is-custom.is-danger:not(.is-compact) { box-shadow: inset 0 -0.3cqw #ff9595; }
+
+.stage-time-controls .stage-time-label {
+  justify-content: space-between;
+  border: 0;
+  padding: 4px 2px;
+  background: transparent;
+}
+.stage-time-label > span {
+  display: flex;
+  align-items: center;
+  width: 36px;
+  height: 21px;
+  background: #62746c;
+  border-radius: 20px;
+  padding: 3px;
+}
+.stage-time-label > span::after {
+  content: "";
+  width: 15px;
+  height: 15px;
+  background: white;
+  border-radius: 50%;
+}
+.stage-time-label[aria-checked="true"] > span {
+  justify-content: flex-end;
+  background: #94e2b7;
+}
+.stage-time-label[aria-checked="true"] > span::after { background: #143328; }

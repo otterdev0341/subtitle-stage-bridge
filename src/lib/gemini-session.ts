@@ -146,6 +146,9 @@ export class GeminiSession {
       const { token, model } = await this.options.getToken();
       if (!this.active || epoch !== this.epoch) return;
       const socket = new WebSocket(`${GEMINI_LIVE_WS}?access_token=${encodeURIComponent(token)}`);
+      // Decode binary frames synchronously in wire order. Parallel Blob.text()
+      // calls can otherwise deliver a final transcript ahead of its interim.
+      socket.binaryType = "arraybuffer";
       this.socket = socket;
       this.ready = false;
       socket.onopen = () => {

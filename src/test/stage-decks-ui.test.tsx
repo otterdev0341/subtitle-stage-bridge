@@ -19,6 +19,7 @@ vi.mock("@/hooks/use-room-wallet", () => ({
   useRoomWallet: () => ({ wallet: null, error: "", redeem: vi.fn(), setWallet: vi.fn() }),
 }));
 vi.mock("@/lib/account-sync", () => ({
+  transitionKey: (id: string) => "relay-transition-" + id,
   useRoomSync: () => ({
     ready: true,
     roomName: "ห้องทดสอบ",
@@ -40,10 +41,12 @@ vi.mock("@/lib/use-broadcast-session", () => ({
 }));
 
 import { ControlRoom } from "@/components/stage/ControlRoom";
+import { defaultLayout } from "@/lib/stage-layout";
 
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  sessionStorage.clear();
 });
 
 it("names the page Stage, lists Deck 1–7 and parks a deck on its own standby image", async () => {
@@ -87,4 +90,219 @@ it("names the page Stage, lists Deck 1–7 and parks a deck on its own standby i
   expect(last.holdImages["source-d"]).toBe("https://img.test/deck4.png");
   expect(last.deckStandby["source-d"]).toBe(true);
   expect(screen.getByRole("button", { name: "กลับไปภาพสดของ Deck 4" })).toBeTruthy();
+});
+
+it("takes custom KV from LIVE on the first click, switches and clears it in the quick dock", () => {
+  const items = ["Opening", "Break"].map((title, id) => ({
+    id: `custom-${id}`,
+    title,
+    subtitle: `Subtitle ${id}`,
+    pinned: true,
+    variants: [],
+    updatedAt: id,
+    category: "hold",
+    note: "",
+  }));
+  localStorage.setItem("relay-kv-library-dock", JSON.stringify(items));
+  const { container } = render(<ControlRoom roomId="dock" />);
+  fireEvent.mouseEnter(screen.getByRole("button", { name: "KV" }));
+  const panel = within(screen.getByRole("region", { name: "ส่ง KV ขึ้น LIVE ด่วน" }));
+  const card = (title: string) => panel.getByRole("button", { name: new RegExp(title) });
+  const program = () => sendLayout.mock.calls.at(-1)![0];
+  fireEvent.click(card("Opening"));
+  expect(program().hold?.kvId).toBe("custom-0");
+  expect(container.querySelector(".control-program")).toHaveTextContent("Subtitle 0");
+  fireEvent.click(card("Break"));
+  expect(program().hold?.kvId).toBe("custom-1");
+  expect(container.querySelector(".control-program")).toHaveTextContent("Subtitle 1");
+  fireEvent.click(panel.getByRole("button", { name: "กลับภาพสด" }));
+  expect(program().hold).toBeNull();
+  fireEvent.click(
+    within(container.querySelector<HTMLElement>(".live-kv-card")!).getByRole("button", {
+      name: /Opening/,
+    }),
+  );
+  expect(program().hold?.kvId).toBe("custom-0");
+  fireEvent.keyDown(window, { code: "KeyK", key: "k" });
+  expect(program().blackout).toBe(true);
+  fireEvent.click(card("Opening"));
+  expect(program().blackout).toBe(false);
+  expect(program().hold?.kvId).toBe("custom-0");
+});
+
+it("keeps the quick KV tray open on explicit activation and returns focus on Escape", () => {
+  render(<ControlRoom roomId="quick-kv" />);
+  const trigger = screen.getByRole("button", { name: "KV" });
+  expect(screen.queryByRole("tab", { name: "KV" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "ส่ง KV" })).toBeNull();
+  fireEvent.click(trigger);
+  const panel = screen.getByRole("region", { name: "ส่ง KV ขึ้น LIVE ด่วน" });
+  expect(panel.querySelector(".control-dock-hover-card")).toHaveFocus();
+  fireEvent.mouseLeave(panel);
+  fireEvent.mouseEnter(screen.getByRole("tab", { name: "Decks" }));
+  expect(panel).toHaveAccessibleName("ส่ง KV ขึ้น LIVE ด่วน");
+  fireEvent.keyDown(document, { key: "Escape" });
+  expect(trigger).toHaveFocus();
+  expect(trigger).toHaveAttribute("aria-expanded", "false");
+  fireEvent.click(trigger);
+  fireEvent.click(
+    within(screen.getByRole("region", { name: "ส่ง KV ขึ้น LIVE ด่วน" })).getByRole("button", {
+      name: "จัดการ KV",
+    }),
+  );
+  expect(screen.getByRole("region", { name: "จัดการ KV" })).toBeVisible();
+});
+
+it("keeps KV when moving diagonally across a neighbouring tab into its tray", () => {
+  vi.useFakeTimers();
+  try {
+    render(<ControlRoom roomId="diagonal" />);
+    const kv = screen.getByRole("button", { name: "KV" });
+    const neighbour = screen.getByRole("tab", { name: "Transition" });
+    fireEvent.mouseEnter(kv);
+    fireEvent.mouseLeave(kv);
+    fireEvent.mouseEnter(neighbour);
+    act(() => vi.advanceTimersByTime(60));
+    fireEvent.mouseLeave(neighbour);
+    const tray = screen.getByRole("region", { name: "ส่ง KV ขึ้น LIVE ด่วน" });
+    fireEvent.mouseEnter(tray);
+    act(() => vi.advanceTimersByTime(300));
+    expect(tray).toBeVisible();
+    fireEvent.mouseLeave(tray);
+    act(() => vi.advanceTimersByTime(300));
+    expect(tray).not.toBeInTheDocument();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("opens KV immediately when crossing from Decks and keeps it while moving through the dock", () => {
+  vi.useFakeTimers();
+  try {
+    const { container } = render(<ControlRoom roomId="quick-crossing" />);
+    const decks = screen.getByRole("tab", { name: "Decks" });
+    const kv = screen.getByRole("button", { name: "KV" });
+    fireEvent.mouseEnter(decks);
+    fireEvent.mouseLeave(decks, { relatedTarget: kv });
+    act(() => vi.advanceTimersByTime(40));
+    fireEvent.mouseLeave(kv, { relatedTarget: container.querySelector(".control-dock-header") });
+    act(() => vi.advanceTimersByTime(350));
+    const tray = screen.getByRole("region", { name: "ส่ง KV ขึ้น LIVE ด่วน" });
+    fireEvent.mouseEnter(tray);
+    fireEvent.click(within(tray).getByRole("button", { name: "ส่ง กรุณารอสักครู่ ขึ้นจอ" }));
+    expect(sendLayout.mock.calls.at(-1)![0].hold.kvId).toBe("builtin-wait");
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("sends the replacement image instead of clearing a recovered KV with the same id", () => {
+  const id = "replacement";
+  const item = {
+    id,
+    title: "Stage",
+    subtitle: "",
+    pinned: true,
+    category: "hold",
+    variants: [{ id: "v2", url: "https://img.test/new.png", width: 1920, height: 1080 }],
+    updatedAt: 1,
+  };
+  localStorage.setItem("relay-kv-library-replacement", JSON.stringify([item]));
+  sessionStorage.setItem(
+    "relay-program-replacement",
+    JSON.stringify({
+      ...defaultLayout(),
+      hold: { id: "title", target: "stage", kvId: id, customImage: "https://img.test/old.png" },
+    }),
+  );
+  render(<ControlRoom roomId="replacement" />);
+  expect(sendLayout.mock.calls.at(-1)![0].hold?.customImage).toBe("https://img.test/old.png");
+  fireEvent.mouseEnter(screen.getByRole("button", { name: "KV" }));
+  const tray = within(screen.getByRole("region", { name: "ส่ง KV ขึ้น LIVE ด่วน" }));
+  fireEvent.click(tray.getByRole("button", { name: /Stage/ }));
+  expect(sendLayout.mock.calls.at(-1)![0].hold?.customImage).toBe("https://img.test/new.png");
+  expect(tray.getByRole("button", { name: /Stage/ })).toHaveAttribute("aria-pressed", "true");
+});
+
+it("controls time from the dock without sending ticks or changing the active KV", () => {
+  vi.useFakeTimers();
+  try {
+    const { container, unmount } = render(<ControlRoom roomId="time" />);
+    const trigger = screen.getByRole("button", { name: "เวลา" });
+    fireEvent.mouseEnter(trigger);
+    fireEvent.click(trigger);
+    const panel = within(screen.getByRole("region", { name: "ควบคุมเวลา" }));
+    const click = (name: string | RegExp) => fireEvent.click(panel.getByRole("button", { name }));
+    fireEvent.change(panel.getByLabelText("นาที"), { target: { value: "0" } });
+    fireEvent.change(panel.getByLabelText("วินาที"), { target: { value: "60" } });
+    expect(panel.getByRole("button", { name: "ตั้งเวลา" })).toBeDisabled();
+    fireEvent.change(panel.getByLabelText("วินาที"), { target: { value: "12" } });
+    click("เริ่ม");
+    expect(sendLayout.mock.calls.at(-1)![0].timer.durationMs).toBe(12000);
+    expect(container.querySelector(".control-program .stage-time")).toBeNull();
+    click(/แสดงบน Program/);
+    const calls = sendLayout.mock.calls.length;
+    act(() => vi.advanceTimersByTime(3000));
+    expect(sendLayout.mock.calls.length).toBe(calls);
+    expect(container.querySelector(".control-program .stage-time")).toHaveTextContent("00:09");
+    click("หยุดชั่วคราว");
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(trigger).toHaveFocus();
+    fireEvent.keyDown(window, { code: "Digit1", key: "1" });
+    expect(sendLayout.mock.calls.at(-1)![0].hold.id).toBe("wait");
+    unmount();
+    render(<ControlRoom roomId="time" />);
+    fireEvent.click(screen.getByRole("button", { name: "เวลา" }));
+    fireEvent.click(screen.getByRole("button", { name: "นับต่อ" }));
+    expect(sendLayout.mock.calls.at(-1)![0].hold.id).toBe("wait");
+    expect(sendLayout.mock.calls.at(-1)![0].timer.countdown.elapsedMs).toBe(3000);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("previews fill, color and opacity locally and applies them to both clock placements", () => {
+  const { container } = render(<ControlRoom roomId="colors" />);
+  fireEvent.click(screen.getByRole("button", { name: "เวลา" }));
+  const panel = within(screen.getByRole("region", { name: "ควบคุมเวลา" }));
+  const click = (name: string | RegExp) => fireEvent.click(panel.getByRole("button", { name }));
+  click("นาฬิกา");
+  click(/แสดงบน Program/);
+  const labelSwitch = panel.getByRole("switch", { name: "แสดงชื่อโหมด" });
+  const programTime = () => container.querySelector(".control-program .stage-time");
+  expect(programTime()).toHaveTextContent("นาฬิกา");
+  fireEvent.click(labelSwitch);
+  expect(labelSwitch).toHaveAttribute("aria-checked", "false");
+  expect(programTime()).toHaveTextContent(/^\d{2}:\d{2}:\d{2}$/);
+  expect(programTime()).toHaveAccessibleName("นาฬิกา");
+  fireEvent.click(panel.getByText("สีและพื้นหลัง"));
+  const count = sendLayout.mock.calls.length;
+  fireEvent.input(panel.getByLabelText("สีพื้นหลัง"), { target: { value: "#ffffff" } });
+  const hex = panel.getByLabelText("สีข้อความ HEX");
+  fireEvent.change(hex, { target: { value: "0" } });
+  expect(panel.getByRole("button", { name: "ใช้สีนี้" })).toBeDisabled();
+  fireEvent.change(hex, { target: { value: "002211" } });
+  fireEvent.change(panel.getByRole("slider", { name: "ความทึบพื้นหลัง" }), { target: { value: "50" } });
+  expect(sendLayout.mock.calls).toHaveLength(count);
+  click("ใช้สีนี้");
+  const appearance = { background: "#ffffff", color: "#002211", opacity: 50, fill: true };
+  expect(sendLayout.mock.calls.at(-1)![0].timer.appearance).toEqual(appearance);
+  const overlay = container.querySelector<HTMLElement>(
+    ".control-program .stage-time-corner .stage-time",
+  )!;
+  expect(overlay.style.color).toBe("rgb(0, 34, 17)");
+  expect(overlay.style.backgroundColor).toMatch(/^rgba\(255, 255, 255, 0\.50/);
+  expect(overlay.style.opacity).toBe("");
+  click("แถบซับ");
+  expect(container.querySelector(".control-program .stage-time-corner")).toBeNull();
+  expect(programTime()).not.toHaveTextContent("นาฬิกา");
+  fireEvent.click(labelSwitch);
+  expect(programTime()).toHaveTextContent("นาฬิกา");
+  expect(
+    container.querySelector<HTMLElement>(".control-program .relay-stage-caption-dock .stage-time")!
+      .style.color,
+  ).toBe(overlay.style.color);
+  fireEvent.click(panel.getByLabelText("เติมพื้นหลัง"));
+  click("ใช้สีนี้");
+  expect(sendLayout.mock.calls.at(-1)![0].timer.appearance.fill).toBe(false);
 });

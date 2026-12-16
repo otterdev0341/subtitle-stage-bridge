@@ -30,6 +30,7 @@ export type HoldTarget = "stage" | LayerName;
 export type HoldTexts = Record<HoldSlideId, { title: string; subtitle: string }>;
 export type StageLayout = {
   captions?: import("./captions").CaptionTrack;
+  timer?: import("./stage-timer").StageTimer | undefined;
   layers: Record<LayerName, LayerRect>;
   activeLayer: LayerName;
   aspect: { w: number; h: number };
@@ -39,6 +40,7 @@ export type StageLayout = {
     target: HoldTarget;
     customImage?: string | undefined;
     customTitle?: string | undefined;
+    customSubtitle?: string | undefined;
     kvId?: string | undefined;
   } | null;
   holdTexts: HoldTexts;
@@ -191,6 +193,7 @@ export type StageTemplate = {
     | "quickSlots"
     | "blackout"
     | "captions"
+    | "timer"
   >;
 };
 

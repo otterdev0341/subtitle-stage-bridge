@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-36 -88 456 456" role="img" aria-labelledby="title" color="#72FAC0">
+  <title id="title">Live Relay — นากเอเชียกับหนวดรูปคลื่นเสียง</title>
+  <rect x="-36" y="-88" width="456" height="456" rx="130" fill="#06152c"/>
+  <g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M192 18C108 18 16 92 16 164C16 229 87 262 192 262S368 229 368 164C368 92 276 18 192 18Z"/>
+    <path d="M45 87C23 59 53 28 83 50M339 87C361 59 331 28 301 50"/>
+    <path d="M192 156V163C192 184 160 209 127 185M192 163C192 184 224 209 257 185"/>
+    <path d="M51 168V184M74 160V192M97 151V201M333 168V184M310 160V192M287 151V201"/>
+  </g>
+  <g fill="currentColor">
+    <circle cx="123" cy="116" r="12"/>
+    <circle cx="261" cy="116" r="12"/>
+    <path d="M192 133C177 133 166 139 166 148C166 157 181 163 192 163S218 157 218 148C218 139 207 133 192 133Z"/>
+  </g>
+</svg>

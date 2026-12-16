@@ -26,11 +26,18 @@ export function ensureKvImageLoaded(url: string): Promise<boolean> {
   const task = new Promise<boolean>((resolve) => {
     const img = new Image();
     img.decoding = "async";
+    let finished = false;
     const finish = (ok: boolean) => {
-      inflightLoads.delete(url);
-      if (ok && img.naturalWidth > 0) decodedImages.set(url, img);
-      resolve(ok);
+      if (finished) return;
+      finished = true;
+      clearTimeout(timer);
+      img.onload = img.onerror = null;
+      const ready = ok && img.naturalWidth > 0;
+      if (ready) decodedImages.set(url, img);
+      resolve(ready);
     };
+    // A stalled download must not leave the old KV on screen forever.
+    const timer = setTimeout(() => finish(false), 8000);
     const afterLoad = () => {
       if (typeof img.decode === "function") {
         void img.decode().then(
@@ -48,6 +55,7 @@ export function ensureKvImageLoaded(url: string): Promise<boolean> {
   });
 
   inflightLoads.set(url, task);
+  void task.then(() => inflightLoads.delete(url));
   return task;
 }
 

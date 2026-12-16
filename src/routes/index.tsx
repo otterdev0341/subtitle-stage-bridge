@@ -1,3 +1,4 @@
+import { RelayBrand, RelayMascot } from "@/components/RelayBrand";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   ArrowUpRight,
@@ -92,7 +93,7 @@ function StageMock() {
           <span className="rounded-full bg-rose-200/20 px-2 py-0.5 text-[9px] tracking-wider text-rose-100">
             DECK 2
           </span>
-          <span>PiP Frame</span>
+          <RelayMascot className="relay-stage-mascot" />
         </div>
         <div className="relay-stage-mock-caption">
           <span className="relay-stage-mock-live" />
@@ -119,12 +120,7 @@ function Home() {
         <div className="mx-auto max-w-6xl px-5 sm:px-10">
           <header className="relay-hero-nav flex items-center justify-between gap-4">
             <Link to="/" className="relay-brand relay-brand-inverse" aria-label="Live Relay">
-              <span className="relay-brand-mark">
-                <RadioTower size={18} strokeWidth={2.2} />
-              </span>
-              <span>
-                live<span className="relay-brand-light">{" relay"}</span>
-              </span>
+              <RelayBrand />
             </Link>
             <div className="flex items-center gap-3">
               <a

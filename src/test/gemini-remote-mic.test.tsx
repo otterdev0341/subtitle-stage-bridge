@@ -7,11 +7,12 @@ const mocks = vi.hoisted(() => {
   const stream = { getTracks: () => [track], getAudioTracks: () => [track] };
   return { stopTrack, stream, serverFn: vi.fn() };
 });
-vi.mock("@/lib/remote-mic", () => ({
+vi.mock("@/lib/remote-mic", async (original) => ({
+  ...(await original<typeof import("@/lib/remote-mic")>()),
   useMicListener: () => ({
     mics: [
-      { id: "phone-1", name: "iPhone ผู้พูด", stream: mocks.stream, seenAt: 0 },
-      { id: "phone-2", name: "มือถือ Android", stream: null, seenAt: 0 },
+      { id: "phone-1", name: "iPhone ผู้พูด", kind: "mobile", stream: mocks.stream, seenAt: 0 },
+      { id: "phone-2", name: "มือถือ Android", kind: "mobile", stream: null, seenAt: 0 },
     ],
     error: "",
   }),
@@ -52,9 +53,9 @@ it("translates from a phone's microphone without opening this computer's mic or 
   );
   const select = screen.getByLabelText("แหล่งเสียง") as HTMLSelectElement;
   expect([...select.options].map((o) => [o.text, o.disabled])).toEqual([
-    ["ไมค์เครื่องนี้", false],
-    ["iPhone ผู้พูด", false],
-    ["มือถือ Android (กำลังเชื่อมต่อ…)", true],
+    ["ไมค์จาก Chrome (เครื่องนี้)", false],
+    ["[ไมค์มือถือ] iPhone ผู้พูด", false],
+    ["[ไมค์มือถือ] มือถือ Android (กำลังเชื่อมต่อ…)", true],
   ]);
   fireEvent.change(select, { target: { value: "phone-1" } });
   await act(async () => {

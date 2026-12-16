@@ -62,6 +62,16 @@ export class ClauseCommitter {
     if (!this.pending.trim()) return [];
     const idle = now - this.changedAt;
     if (idle >= HARD_SETTLE_MS) return this.take(this.pending.length, now, false);
+    // A continuous stream keeps resetting changedAt. Bound the age of a
+    // translatable phrase even if the speaker doesn't pause or punctuate it.
+    if (now - this.since >= HARD_SETTLE_MS && this.pending.length > MIN_COMMIT_CHARS) {
+      const space = this.lastSpace(this.pending.length);
+      if (space >= MIN_COMMIT_CHARS) return this.take(space, now, false);
+      if (UNSPACED.test(this.pending)) {
+        const end = lastWordBoundary(this.pending, this.pending.length);
+        if (end >= MIN_COMMIT_CHARS) return this.take(end, now, false);
+      }
+    }
     if (idle >= SETTLE_MS) {
       const at = this.lastSpace(this.pending.length);
       if (at >= MIN_COMMIT_CHARS) return this.take(at, now, false);

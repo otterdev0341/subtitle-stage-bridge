@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   ClauseCommitter,
   HARD_SETTLE_MS,
@@ -7,7 +7,14 @@ import {
   UNSPACED_HOLDBACK,
 } from "@/lib/clause-commit";
 import { resolveDirection } from "@/lib/flex-direction";
-import { InOrderPublisher, clausePrompt, rollingLine, tidyClause } from "@/lib/clause-translation";
+import {
+  CLAUSE_DEADLINE_MS,
+  requestClause,
+  InOrderPublisher,
+  clausePrompt,
+  rollingLine,
+  tidyClause,
+} from "@/lib/clause-translation";
 
 describe("clause committer", () => {
   it("commits at sentence punctuation without waiting for the turn to end", () => {
@@ -30,9 +37,7 @@ describe("clause committer", () => {
   it("treats Thai polite endings as the end of a sentence, but not inside other words", () => {
     const c = new ClauseCommitter();
     const out = c.push("วันนี้เราจะมาพูดถึงเรื่อง AI ครับ ต่อไป", 0);
-    expect(out).toEqual([
-      { text: "วันนี้เราจะมาพูดถึงเรื่อง AI ครับ", waitedMs: 0, endsSentence: true },
-    ]);
+    expect(out).toEqual([{ text: "วันนี้เราจะมาพูดถึงเรื่อง AI ครับ", waitedMs: 0, endsSentence: true }]);
     const c2 = new ClauseCommitter();
     expect(c2.push("คะแนนของทีม", 0)).toEqual([]);
   });
@@ -154,4 +159,41 @@ describe("in-order publishing", () => {
     expect(rollingLine(["a".repeat(100)], "b".repeat(50))).toEqual(["b".repeat(50)]);
     expect(rollingLine(["short"], "next")).toEqual(["short", "next"]);
   });
+});
+
+it("bounds a stalled clause and ignores its late result without delaying the next run", async () => {
+  vi.useFakeTimers();
+  try {
+    const shown: string[] = [];
+    const pub = new InOrderPublisher<string>((value) => shown.push(value));
+    const run = new AbortController();
+    let finish!: (result: string) => void;
+    const slow = requestClause(
+      run.signal,
+      () => new Promise<string>((resolve) => (finish = resolve)),
+    );
+    void pub.add(slow);
+    const done = pub.add(Promise.resolve("second"));
+    await vi.advanceTimersByTimeAsync(CLAUSE_DEADLINE_MS);
+    await done;
+    finish("late");
+    expect(shown).toEqual(["second"]);
+    void pub.add(new Promise(() => {}));
+    pub.reset();
+    await pub.add(Promise.resolve("new"));
+    expect(shown).toEqual(["second", "new"]);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("commits a stable phrase while the speaker continues without a pause", () => {
+  const c = new ClauseCommitter();
+  c.push("Today we will", 0);
+  c.push(" talk about", 900);
+  c.push(" climate", 1700);
+  expect(c.tick(HARD_SETTLE_MS)).toEqual([
+    { text: "Today we will talk about", waitedMs: HARD_SETTLE_MS, endsSentence: false },
+  ]);
+  expect(c.flush(1900)[0]?.text).toBe("climate");
 });

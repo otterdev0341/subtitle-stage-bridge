@@ -1,8 +1,12 @@
+import { StageTime, StageTimerControls } from "./StageTimer";
+import { defaultStageTimer, updateStageTimer } from "@/lib/stage-timer";
+import { RelayMascot } from "@/components/RelayBrand";
 import { useCallback, useEffect, useRef, useState, type SetStateAction } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   Captions,
   CaptionsOff,
+  Clock3,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -19,6 +23,7 @@ import {
   Monitor,
   PanelBottom,
   PanelTop,
+  Pin,
   Play,
   Power,
   RotateCcw,
@@ -37,9 +42,12 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { useStageHistory } from "@/hooks/use-stage-history";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { useQuickDock } from "@/hooks/use-quick-dock";
 import { useShowKeyboard } from "@/hooks/use-show-keyboard";
 import { useBroadcastSession } from "@/lib/use-broadcast-session";
 import { defaultCaption, publishCaption, type CaptionTrack } from "@/lib/captions";
+import type { Pair } from "@/lib/flex-direction";
 import { sceneIsDirty, showOnlyDeck, takeScene } from "@/lib/program-state";
 import { reduceShowCommand, type ShowCommand } from "@/lib/show-controls";
 import {
@@ -107,6 +115,7 @@ import {
 import { MicInvite } from "@/components/station/MicInvite";
 import {
   activeKvVariant,
+  liveKvItem,
   loadKvLibrary,
   loadPrimaryKvAspect,
   resolutionBadge,
@@ -138,44 +147,11 @@ export function ControlRoom({
   const [inviteOpen, setInviteOpen] = useState(false);
   const [showMiniLive, setShowMiniLive] = useState(true);
   const [miniLiveOpen, setMiniLiveOpen] = useState(true);
-  const [hoverDockPanel, setHoverDockPanel] = useState<
-    "live" | "decks" | "kv" | "translate" | null
-  >(null);
+  const mobile = useIsMobile();
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const dock = useQuickDock();
+  const { panel: hoverDockPanel, close: closeHoverPanelNow } = dock;
   const geminiControlRef = useRef<{ start: () => void; stop: () => void } | null>(null);
-  const hoverCloseTimer = useRef<number | null>(null);
-  const openHoverPanel = useCallback((panel: "live" | "decks" | "kv" | "translate") => {
-    if (hoverCloseTimer.current) {
-      window.clearTimeout(hoverCloseTimer.current);
-      hoverCloseTimer.current = null;
-    }
-    setHoverDockPanel(panel);
-  }, []);
-  const cancelCloseHoverPanel = useCallback(() => {
-    if (hoverCloseTimer.current) {
-      window.clearTimeout(hoverCloseTimer.current);
-      hoverCloseTimer.current = null;
-    }
-  }, []);
-  const scheduleCloseHoverPanel = useCallback(() => {
-    if (hoverCloseTimer.current) window.clearTimeout(hoverCloseTimer.current);
-    hoverCloseTimer.current = window.setTimeout(() => {
-      setHoverDockPanel(null);
-      hoverCloseTimer.current = null;
-    }, 180);
-  }, []);
-  const closeHoverPanelNow = useCallback(() => {
-    if (hoverCloseTimer.current) {
-      window.clearTimeout(hoverCloseTimer.current);
-      hoverCloseTimer.current = null;
-    }
-    setHoverDockPanel(null);
-  }, []);
-  useEffect(
-    () => () => {
-      if (hoverCloseTimer.current) window.clearTimeout(hoverCloseTimer.current);
-    },
-    [],
-  );
   const switchTab = useCallback((next: string) => {
     setTab(next);
     closeHoverPanelNow();
@@ -257,7 +233,7 @@ export function ControlRoom({
     saveState,
   ]);
   useEffect(() => {
-    if (!sync.ready) return;
+    if (!sync.ready || restored) return;
     setTemplates(loadTemplates(localStorage));
     setPrimaryKvAspect(sync.remotePrimaryKvAspect ?? loadPrimaryKvAspect(roomId));
     setHtmlArtifact(loadSavedHtmlArtifact(roomId));
@@ -316,7 +292,15 @@ export function ControlRoom({
     if (preloadUrls.length) {
       commit((current) => ({ ...current, preloadImages: preloadUrls }));
     }
-  }, [roomId, setDraft, commit, sync.ready]);
+  }, [
+    roomId,
+    setDraft,
+    commit,
+    restored,
+    sync.ready,
+    sync.remoteKvItems,
+    sync.remotePrimaryKvAspect,
+  ]);
   // Live cross-device KV sync: when another device on the same account updates KV, apply it here.
   useEffect(() => {
     if (!restored || sync.kvSyncVersion === 0) return;
@@ -348,7 +332,11 @@ export function ControlRoom({
   const dirty = sceneIsDirty(program, draft);
   const take = () => {
     commit((current) => takeScene(current, draft));
-    setNotice("ส่ง Preview ขึ้น Program แล้ว");
+    setNotice(
+      program.blackout || program.hold?.target === "stage"
+        ? "อัปเดตฉากแล้ว กด LIVE เพื่อกลับจากจอดำหรือ KV"
+        : "ส่ง Preview ขึ้น Program แล้ว",
+    );
   };
   const fullscreen = () => {
     if (document.fullscreenElement) void document.exitFullscreen();
@@ -386,10 +374,18 @@ export function ControlRoom({
       ...current,
       captions: { ...next, sequence: (current.captions?.sequence ?? 0) + 1 },
     }));
-  const publish = (source: string, text: string) =>
+  const publish = (source: string, text: string, pair: Pair = sync.translation) =>
     commit((current) => ({
       ...current,
-      captions: publishCaption(current.captions ?? defaultCaption(), source, text),
+      captions: publishCaption(
+        {
+          ...(current.captions ?? defaultCaption()),
+          sourceLanguage: pair.source,
+          targetLanguage: pair.target,
+        },
+        source,
+        text,
+      ),
     }));
   const setImage = (id: HoldSlideId | SourceId, url: string | undefined) => {
     const apply = (current: StageLayout) => {
@@ -463,11 +459,16 @@ export function ControlRoom({
         if (liveItem) {
           const nextVariant = activeKvVariant(liveItem);
           const nextUrl = nextVariant?.url;
-          if (nextUrl !== current.hold.customImage || liveItem.title !== current.hold.customTitle) {
+          if (
+            nextUrl !== current.hold.customImage ||
+            liveItem.title !== current.hold.customTitle ||
+            liveItem.subtitle !== current.hold.customSubtitle
+          ) {
             nextHold = {
               ...current.hold,
               customImage: nextUrl,
               customTitle: liveItem.title,
+              customSubtitle: liveItem.subtitle,
               kvId: liveItem.id,
             };
           }
@@ -512,14 +513,15 @@ export function ControlRoom({
         target: "stage",
         customImage: selectedVariant?.url,
         customTitle: item.title,
+        customSubtitle: item.subtitle,
         kvId: item.id,
       },
     }));
-    setNotice(`ส่ง KV "${item.title}" ขึ้นจอ LIVE แล้ว`);
+    setNotice("");
   };
   const clearKvLive = () => {
     commit((current) => ({ ...current, hold: null, blackout: false }));
-    setNotice("กลับไปแสดงภาพสดบน Program แล้ว");
+    setNotice("");
   };
   const hasDeckSignal = (id: SourceId) =>
     Boolean(streams[id] || program.holdImages?.[id]);
@@ -627,7 +629,7 @@ export function ControlRoom({
     });
   };
   const sendHtmlNavKey = (key: string) => {
-    const ev: Omit<HtmlArtifactEvent, "seq"> = { type: "key", key, code: key };
+    const ev = { type: "key" as const, key, code: key };
     htmlCmdRef.current?.(ev);
     emitHtmlArtifactEvent(ev);
   };
@@ -661,12 +663,14 @@ export function ControlRoom({
     !program.deckStandby?.[id] &&
     program.layers[id].visible &&
     hasDeckSignal(id);
+  const liveKv = liveKvItem(kvItems, program);
   const pinnedKvs = sortKvItems(kvItems).filter((i) => i.pinned);
   const allTemplates = [...BUILT_IN_TEMPLATES, ...templates];
   return (
     <main className="control-room">
       <header className="control-header">
         <Link to="/rooms" className="control-brand" title="กลับไปห้องของฉัน">
+          <RelayMascot className="control-brand-mascot" />
           live <span>relay</span>
         </Link>
         <div className="control-room-id">
@@ -746,6 +750,7 @@ export function ControlRoom({
           <div className="control-slim-left">
             <h1>Stage</h1>
             <span
+              role="status"
               className={`control-state-pill ${
                 program.blackout ? "is-blackout" : program.hold ? "is-hold" : "is-live"
               }`}
@@ -753,15 +758,14 @@ export function ControlRoom({
               {program.blackout
                 ? "จอดำ"
                 : program.hold
-                  ? `พักจอ · ${program.hold.customTitle || program.holdTexts[program.hold.id].title}`
+                  ? `${program.hold.target === "stage" ? "KV" : deckLabel(program.hold.target)} · ${program.hold.customTitle || program.holdTexts[program.hold.id].title}`
                   : "LIVE"}
             </span>
             <span className="control-slim-meta">
               {SOURCES.filter((s) => streams[s.id]).length}/{SOURCES.length} Deck
             </span>
-            <span className={dirty ? "control-dirty" : "control-muted"}>
-              {dirty ? "● มี Preview รอส่ง" : "ตรงกับ Program"}
-            </span>
+          </div>
+          <div className="control-audio-summary">
             <span
               className={`control-mic-source-pill is-${dockAudio.sourceKind}${dockAudio.status === "live" && !dockMuted ? " is-active" : ""}${dockMuted ? " is-muted" : ""}`}
               title={
@@ -797,6 +801,9 @@ export function ControlRoom({
             </button>
           </div>
           <div className="control-take-group">
+            <span className={dirty ? "control-dirty" : "control-muted"}>
+              {dirty ? "● มี Preview รอส่ง" : "ตรงกับ Program"}
+            </span>
             <label className="control-autolive-toggle" title="เปิดเพื่อให้อัปเดตออกจอ LIVE ทันทีที่ปรับเฟรมโดยไม่ต้องกด TAKE">
               <input
                 type="checkbox"
@@ -818,36 +825,58 @@ export function ControlRoom({
         <Tabs value={tab} onValueChange={switchTab}>
           <TabsContent value="live">
             <div className="control-monitor-grid">
-              <section className="control-card">
+              <section className="control-card control-preview">
                 <div className="control-section-heading">
-                  <h2>PREVIEW · ฉากที่เตรียม</h2>
+                  {mobile ? (
+                    <button
+                      className="control-preview-toggle"
+                      aria-expanded={previewOpen}
+                      onClick={() => setPreviewOpen((open) => !open)}
+                    >
+                      {previewOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                      {previewOpen ? "ย่อ Preview" : "ดู Preview"}
+                    </button>
+                  ) : (
+                    <h2>PREVIEW · ฉากที่เตรียม</h2>
+                  )}
                   <Button variant="outline" onClick={() => setTab("stage")}>
                     แก้ไขฉาก
                   </Button>
                 </div>
-                <StageCanvas
-                  layout={{
-                    ...draft,
-                    hold: null,
-                    blackout: false,
-                    captions: program.captions ?? defaultCaption(),
-                  }}
-                  streams={streams}
-                  caption=""
-                  editable={false}
-                />
-                <p className="control-muted">ปรับภาพใน Scene Editor แล้วกด TAKE เมื่อพร้อม</p>
+                {(!mobile || previewOpen) && (
+                  <>
+                    <StageCanvas
+                      layout={{
+                        ...draft,
+                        hold: null,
+                        blackout: false,
+                        captions: program.captions ?? defaultCaption(),
+                        timer: program.timer,
+                      }}
+                      streams={streams}
+                      caption=""
+                      editable={false}
+                    />
+                    <p className="control-muted">กด TAKE เพื่อส่งฉากนี้ขึ้น Program</p>
+                  </>
+                )}
               </section>
               <section className="control-card control-program">
                 <h2>● PROGRAM · ผู้ชมเห็นภาพนี้</h2>
                 <StageCanvas layout={program} streams={streams} caption="" editable={false} />
-                <p className="control-muted">ภาพเดียวกับ Presenter · ไม่มีกรอบแก้ไข</p>
+                <p className="control-muted">
+                  {program.blackout
+                    ? "จอดำ · กด LIVE เพื่อกลับภาพสด"
+                    : program.hold?.target === "stage"
+                      ? `KV · ${program.hold.customTitle ?? program.holdTexts[program.hold.id].title} · กด LIVE เพื่อกลับภาพสด`
+                      : "ภาพสดจากเวที"}
+                </p>
               </section>
             </div>
             <div className="live-lower-grid">
               <section className="control-card live-decks-card">
                 <div className="control-section-heading mb-3">
-                  <h2>Decks (1–7)</h2>
+                  <h2>Decks · เลือกภาพสด</h2>
                   <Button size="sm" variant="ghost" onClick={() => setTab("sources")}>
                     ดูพรีวิวทุกจอ
                   </Button>
@@ -891,7 +920,7 @@ export function ControlRoom({
 
               <section className="control-card live-kv-card">
                 <div className="control-section-heading mb-3">
-                  <h2>KV ปักหมุด · ส่งขึ้นจอ LIVE</h2>
+                  <h2>KV ปักหมุด · ส่งขึ้นจอทันที</h2>
                   <div className="flex items-center gap-1.5">
                     {program.hold && (
                       <Button size="sm" variant="destructive" onClick={clearKvLive}>
@@ -906,19 +935,19 @@ export function ControlRoom({
                 <div className="kv-pinned-grid">
                   {pinnedKvs.map((item) => {
                     const variant = activeKvVariant(item);
-                    const isLive =
-                      program.hold?.kvId === item.id ||
-                      (!program.hold?.kvId && program.hold?.id === item.builtInHoldId);
+                    const isLive = item === liveKv;
                     return (
                       <button
                         key={item.id}
                         type="button"
                         className={`kv-pinned-card${isLive ? " is-live" : ""}`}
+                        aria-pressed={isLive}
+                        aria-label={isLive ? `กลับภาพสดจาก ${item.title}` : `ส่ง ${item.title} ขึ้นจอ`}
                         onClick={() => (isLive ? clearKvLive() : fireKvLive(item, variant))}
                       >
                         <div className="kv-pinned-thumb">
                           {variant ? (
-                            <img src={variant.url} alt={item.title} />
+                            <img src={variant.url} alt={item.title} draggable={false} />
                           ) : (
                             <span>{item.title}</span>
                           )}
@@ -1960,24 +1989,26 @@ export function ControlRoom({
               </div>
             </details>
           </TabsContent>
-          <TabsContent value="hold">
-            <KvLibraryPanel
-              items={kvItems}
-              activeHoldId={program.hold?.kvId ?? program.hold?.id ?? null}
-              primaryAspect={primaryKvAspect}
-              uploading={uploading}
-              onChange={updateKvItems}
-              onPrimaryAspectChange={(aspect) => {
-                setPrimaryKvAspect(aspect);
-                savePrimaryKvAspect(roomId, aspect);
-                void sync.saveKvNow(kvItems, aspect);
-              }}
-              onGoLive={fireKvLive}
-              onClearLive={clearKvLive}
-              onUploadFile={(slide, file) => upload(slide, file)}
-              onNotice={setNotice}
-            />
-          </TabsContent>
+          {tab === "hold" && (
+            <section aria-label="จัดการ KV" className="mt-2">
+              <KvLibraryPanel
+                items={kvItems}
+                activeHoldId={liveKv?.id ?? null}
+                primaryAspect={primaryKvAspect}
+                uploading={uploading}
+                onChange={updateKvItems}
+                onPrimaryAspectChange={(aspect) => {
+                  setPrimaryKvAspect(aspect);
+                  savePrimaryKvAspect(roomId, aspect);
+                  void sync.saveKvNow(kvItems, aspect);
+                }}
+                onGoLive={fireKvLive}
+                onClearLive={clearKvLive}
+                onUploadFile={(slide, file) => upload(slide, file)}
+                onNotice={setNotice}
+              />
+            </section>
+          )}
           <TabsContent value="transition">
             <TransitionPanel
               value={draft.transition ?? "fade"}
@@ -2009,15 +2040,21 @@ export function ControlRoom({
               }}
             />
           </TabsContent>
-          <footer className="control-show-dock is-collapsed">
+          <footer
+            ref={dock.dock}
+            className="control-show-dock is-collapsed"
+            onMouseEnter={dock.cancel}
+            onMouseLeave={dock.leave}
+          >
             {hoverDockPanel && (
               <div
                 className={`control-dock-hover-panel${
-                  hoverDockPanel === "translate" || hoverDockPanel === "live" ? " is-compact" : ""
+                  hoverDockPanel === "timer" ? " is-timer" : hoverDockPanel === "translate" || hoverDockPanel === "live" ? " is-compact" : ""
                 }`}
+                id="quick-dock-panel"
                 role="region"
                 aria-label={
-                  hoverDockPanel === "live"
+                  hoverDockPanel === "timer" ? "ควบคุมเวลา" : hoverDockPanel === "live"
                     ? "ควบคุมกล่องพรีวิว LIVE"
                     : hoverDockPanel === "kv"
                       ? "ส่ง KV ขึ้น LIVE ด่วน"
@@ -2025,10 +2062,19 @@ export function ControlRoom({
                         ? "ส่ง Deck ขึ้น LIVE ด่วน"
                         : "เริ่ม/หยุด แปลสดด้วยค่าที่ตั้งไว้"
                 }
-                onMouseEnter={cancelCloseHoverPanel}
-                onMouseLeave={scheduleCloseHoverPanel}
+                onMouseEnter={dock.cancel}
               >
-                {hoverDockPanel === "live" ? (
+                {hoverDockPanel === "timer" ? (
+                  <div onPointerDown={dock.pin}>
+                    <StageTimerControls
+                      timer={program.timer ?? defaultStageTimer()}
+                      onAction={(action) => commit((current) => ({
+                        ...current,
+                        timer: updateStageTimer(current.timer ?? defaultStageTimer(), action, Date.now()),
+                      }))}
+                    />
+                  </div>
+                ) : hoverDockPanel === "live" ? (
                   <div className="control-dock-hover-translate">
                     <div className="control-dock-hover-translate-info">
                       <span
@@ -2039,7 +2085,7 @@ export function ControlRoom({
                         {program.blackout
                           ? "จอดำ (Blackout)"
                           : program.hold
-                            ? `พักจอ · ${program.hold.customTitle || program.holdTexts[program.hold.id].title}`
+                            ? `${program.hold.target === "stage" ? "KV" : deckLabel(program.hold.target)} · ${program.hold.customTitle || program.holdTexts[program.hold.id].title}`
                             : "กำลังฉายภาพสด"}
                       </span>
                       {tab === "live" && (
@@ -2137,7 +2183,7 @@ export function ControlRoom({
                             aria-pressed={captionVisible}
                             className={`control-dock-play-btn is-caption${captionVisible ? " is-shown" : ""}`}
                             onClick={() => onCommand("captions")}
-                            title={captionVisible ? "ซับกำลังแสดง — กดเพื่อซ่อน (S)" : "ซับซ่อนอยู่ — กดเพื่อแสดง (S)"}
+                            title={captionVisible ? "ซ่อนซับ" : "แสดงซับ"}
                           >
                             {captionVisible ? (
                               <>
@@ -2166,7 +2212,7 @@ export function ControlRoom({
                       <div className="control-dock-hover-title">
                         <strong>
                           {hoverDockPanel === "kv"
-                            ? `KV · กดเพื่อส่งขึ้น LIVE ทันที (${kvItems.length})`
+                            ? `KV · ส่งขึ้นจอทันที (${kvItems.length})`
                             : `Decks (1–7) · กดเพื่อสลับขึ้น LIVE ทันที`}
                         </strong>
                         {hoverDockPanel === "decks" && (
@@ -2179,10 +2225,11 @@ export function ControlRoom({
                         )}
                       </div>
                       <div className="control-dock-hover-actions">
-                        {hoverDockPanel === "kv" && program.hold && (
+                        {hoverDockPanel === "kv" && (
                           <button
                             type="button"
                             className="control-dock-hover-action is-clear"
+                            disabled={!program.hold && !program.blackout}
                             onClick={clearKvLive}
                           >
                             กลับภาพสด
@@ -2193,7 +2240,7 @@ export function ControlRoom({
                           className="control-dock-hover-action"
                           onClick={() => switchTab(hoverDockPanel === "kv" ? "hold" : "sources")}
                         >
-                          เปิดหน้า {hoverDockPanel === "kv" ? "KV" : "Decks"}
+                          {hoverDockPanel === "kv" ? "จัดการ KV" : "เปิดหน้า Decks"}
                         </button>
                       </div>
                     </div>
@@ -2211,9 +2258,7 @@ export function ControlRoom({
                       {hoverDockPanel === "kv"
                         ? sortKvItems(kvItems).map((item, idx) => {
                             const variant = activeKvVariant(item);
-                            const isLive =
-                              program.hold?.kvId === item.id ||
-                              (!program.hold?.kvId && program.hold?.id === item.builtInHoldId);
+                            const isLive = item === liveKv;
                             const shortcut =
                               item.builtInHoldId === "wait"
                                 ? "1"
@@ -2227,11 +2272,15 @@ export function ControlRoom({
                                 key={item.id}
                                 type="button"
                                 className={`control-dock-hover-card${isLive ? " is-live" : ""}`}
+                                aria-pressed={isLive}
+                                aria-label={
+                                  isLive ? `กลับภาพสดจาก ${item.title}` : `ส่ง ${item.title} ขึ้นจอ`
+                                }
                                 onClick={() => (isLive ? clearKvLive() : fireKvLive(item, variant))}
                               >
                                 <div className="control-dock-hover-thumb">
                                   {variant ? (
-                                    <img src={variant.url} alt={item.title} />
+                                    <img src={variant.url} alt={item.title} draggable={false} />
                                   ) : (
                                     <span className="control-dock-hover-thumb-text">{item.title}</span>
                                   )}
@@ -2242,7 +2291,7 @@ export function ControlRoom({
                                 </div>
                                 <div className="control-dock-hover-meta">
                                   <strong>
-                                    {item.pinned ? "📌 " : ""}
+                                    {item.pinned && <Pin size={12} aria-hidden="true" />}
                                     {item.title}
                                   </strong>
                                   <small>
@@ -2305,41 +2354,54 @@ export function ControlRoom({
               <TabsList className="control-dock-nav" aria-label="งานควบคุมเวที">
                 <TabsTrigger
                   value="live"
-                  onMouseEnter={() => openHoverPanel("live")}
-                  onMouseLeave={scheduleCloseHoverPanel}
+                  onMouseEnter={() => dock.open("live")}
+                  onMouseLeave={dock.cancel}
                 >
                   Live
                 </TabsTrigger>
                 <TabsTrigger
                   value="sources"
-                  onMouseEnter={() => openHoverPanel("decks")}
-                  onMouseLeave={scheduleCloseHoverPanel}
+                  onMouseEnter={() => dock.open("decks")}
+                  onMouseLeave={dock.cancel}
                 >
                   Decks
                 </TabsTrigger>
                 <TabsTrigger
-                  value="hold"
-                  onMouseEnter={() => openHoverPanel("kv")}
-                  onMouseLeave={scheduleCloseHoverPanel}
+                  value="transition"
+                  onMouseEnter={() => dock.open(null)}
+                  onMouseLeave={dock.cancel}
                 >
-                  KV
-                </TabsTrigger>
-                <TabsTrigger value="transition" onMouseEnter={closeHoverPanelNow}>
                   Transition
                 </TabsTrigger>
                 <TabsTrigger
                   value="translate"
-                  onMouseEnter={() => openHoverPanel("translate")}
-                  onMouseLeave={scheduleCloseHoverPanel}
+                  onMouseEnter={() => dock.open("translate")}
+                  onMouseLeave={dock.cancel}
                 >
                   แปลสด &amp; เสียง
                 </TabsTrigger>
-                <TabsTrigger value="stage" onMouseEnter={closeHoverPanelNow}>
+                <TabsTrigger
+                  value="stage"
+                  onMouseEnter={() => dock.open(null)}
+                  onMouseLeave={dock.cancel}
+                >
                   จัดเวที
                 </TabsTrigger>
               </TabsList>
 
-              <div className="control-dock-quick">
+              <div className="control-dock-quick" role="group" aria-label="คำสั่งออกจอทันที">
+                <button
+                  type="button"
+                  ref={dock.trigger}
+                  className={`control-dock-chip${tab === "hold" || hoverDockPanel === "kv" ? " is-on" : ""}`}
+                  onMouseEnter={() => dock.open("kv")}
+                  onMouseLeave={dock.cancel}
+                  aria-expanded={hoverDockPanel === "kv"}
+                  aria-controls={hoverDockPanel === "kv" ? "quick-dock-panel" : undefined}
+                  onClick={() => dock.toggle("kv")}
+                >
+                  KV {hoverDockPanel === "kv" ? <ChevronDown size={14} /> : <ChevronUp size={14} />}
+                </button>
                 <button
                   type="button"
                   className={`control-dock-chip${!program.hold && !program.blackout ? " is-live" : ""}`}
@@ -2350,13 +2412,29 @@ export function ControlRoom({
                 <button
                   type="button"
                   className={`control-dock-chip${program.captions?.visible ? " is-on" : ""}`}
+                  aria-pressed={!!program.captions?.visible}
                   onClick={() => onCommand("captions")}
                 >
-                  ซับ <kbd>S</kbd>
+                  ซับ {tab !== "translate" && <kbd>S</kbd>}
+                </button>
+                <button
+                  type="button"
+                  ref={dock.timerTrigger}
+                  className={`control-dock-chip control-time-chip${program.timer?.visible ? " is-on" : ""}`}
+                  aria-label="เวลา"
+                  aria-expanded={hoverDockPanel === "timer"}
+                  aria-controls={hoverDockPanel === "timer" ? "quick-dock-panel" : undefined}
+                  onMouseEnter={() => dock.open("timer")}
+                  onMouseLeave={dock.cancel}
+                  onClick={() => dock.toggle("timer")}
+                >
+                  <Clock3 size={14} /> เวลา
+                  {program.timer && <StageTime timer={program.timer} compact />}
                 </button>
                 <button
                   type="button"
                   className={`control-dock-chip${program.blackout ? " is-on" : ""}`}
+                  aria-pressed={!!program.blackout}
                   onClick={() => onCommand("blackout")}
                 >
                   จอดำ <kbd>K</kbd>
