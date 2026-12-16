@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { captionIsVisible, defaultCaption, type CaptionTrack } from "@/lib/captions";
 import { useTypewriterReveal } from "@/lib/caption-reveal";
 
@@ -6,7 +6,7 @@ export function CaptionOverlay({ track }: { track: CaptionTrack | undefined }) {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     setNow(Date.now());
-    if (!track?.expiresAt || track.held) return;
+    if (!track?.expiresAt || track.held || track.liveTranslation) return;
     const timer = window.setTimeout(
       () => setNow(Date.now()),
       Math.max(0, track.expiresAt - Date.now()) + 10,
@@ -44,7 +44,7 @@ export function CaptionOverlay({ track }: { track: CaptionTrack | undefined }) {
   );
   const mainTextRef = useRef<HTMLParagraphElement | null>(null);
   const sourceTextRef = useRef<HTMLParagraphElement | null>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     for (const el of [mainTextRef.current, sourceTextRef.current]) {
       if (el && el.scrollHeight > el.clientHeight) el.scrollTop = el.scrollHeight;
     }

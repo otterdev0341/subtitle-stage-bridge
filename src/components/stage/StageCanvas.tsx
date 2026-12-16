@@ -249,11 +249,14 @@ export function StageCanvas({
     "--caption-lines": captionAppearance.maxLines,
     "--caption-extra-space": `${captionExtraSpace}em`,
   } as React.CSSProperties;
-  // In corner mode both overlays float above the full-size media, including during KV transitions.
+  // The timer never controls the reserved translation area. Only hiding subtitles releases it.
   const hasVisibleCaption = !!layout.captions && captionIsVisible(layout.captions);
   const stageTimer = !editable && !layout.blackout && layout.timer?.visible ? layout.timer : null;
   const cornerTimer = stageTimer && stageTimer.placement !== "strip" ? stageTimer : null;
-  const dockCaptions = !editable && showCaptions && !cornerTimer && (hasVisibleCaption || !!stageTimer);
+  const stripTimer = stageTimer?.placement === "strip" ? stageTimer : null;
+  const reserved = layout.captions?.visible && layout.captions.reserveSpace;
+  const dockCaptions = !editable && showCaptions &&
+    (reserved || !!stripTimer || (!cornerTimer && hasVisibleCaption));
 
   const stageLayers = (
     <>
@@ -431,11 +434,11 @@ export function StageCanvas({
           </div>
           {dockCaptions ? (
             <div
-              className={`relay-stage-caption-dock${stageTimer ? " has-time" : ""}${stageTimer && !layout.captions?.visible ? " time-only" : ""}`}
+              className={`relay-stage-caption-dock${stripTimer ? " has-time" : ""}${stripTimer && !layout.captions?.visible ? " time-only" : ""}`}
               style={captionDockStyle}
             >
               <CaptionOverlay track={layout.captions} />
-              {stageTimer && <StageTime timer={stageTimer} />}
+              {stripTimer && <StageTime timer={stripTimer} />}
             </div>
           ) : showCaptions && <CaptionOverlay track={layout.captions} />}
         </div>

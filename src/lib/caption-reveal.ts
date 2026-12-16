@@ -100,13 +100,13 @@ export function useTypewriterReveal(
       setTyping(false);
       return;
     }
-    // Show first word gently on a new segment or fresh mount so the box never appears empty.
+    // Never replace a legible line with an opacity-zero first word.
     if ((isNewSegment || !shownRef.current) && stops.length > 0) {
       const firstEnd = stops.shift()!;
       const firstWord = text.slice(0, firstEnd);
       from = firstEnd;
       shownRef.current = firstWord;
-      setState({ settled: "", fresh: firstWord, freshKey: ++keyRef.current });
+      setState({ settled: firstWord, fresh: "", freshKey: ++keyRef.current });
     } else {
       const base = text.slice(0, from);
       shownRef.current = base;

@@ -79,3 +79,7 @@
   .sender-action-bar > div > button { flex: 1; height: auto; min-height: 40px; white-space: normal; }
   .sender-room { font-size: 10px; }
 }
+.sender-page .camera-receiver { padding: 24px 16px; text-align: center; }
+.camera-receiver [role="group"] { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.camera-receiver canvas { width: min(100%, 720px); border-radius: 16px; }
+.camera-receiver [role="alert"] { color: #9c3226; }

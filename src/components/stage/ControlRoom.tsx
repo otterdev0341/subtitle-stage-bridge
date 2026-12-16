@@ -46,7 +46,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { useQuickDock } from "@/hooks/use-quick-dock";
 import { useShowKeyboard } from "@/hooks/use-show-keyboard";
 import { useBroadcastSession } from "@/lib/use-broadcast-session";
-import { defaultCaption, publishCaption, type CaptionTrack } from "@/lib/captions";
+import { defaultCaption, finishLiveCaption, publishCaption, publishLiveCaption, type CaptionTrack } from "@/lib/captions";
 import type { Pair } from "@/lib/flex-direction";
 import { sceneIsDirty, showOnlyDeck, takeScene } from "@/lib/program-state";
 import { reduceShowCommand, type ShowCommand } from "@/lib/show-controls";
@@ -248,6 +248,9 @@ export function ControlRoom({
       const savedProgram = JSON.parse(sessionStorage.getItem(`relay-program-${roomId}`) ?? "null");
       if (savedProgram?.layers && savedProgram?.aspect?.w > 0 && savedProgram?.aspect?.h > 0) {
         const recovered = normalizeLayout(savedProgram as StageLayout);
+        if (recovered.captions?.liveTranslation) {
+          recovered.captions = finishLiveCaption(recovered.captions);
+        }
         const withTransition = {
           ...recovered,
           ...(savedTransition?.transition ? { transition: savedTransition.transition } : {}),
@@ -374,10 +377,10 @@ export function ControlRoom({
       ...current,
       captions: { ...next, sequence: (current.captions?.sequence ?? 0) + 1 },
     }));
-  const publish = (source: string, text: string, pair: Pair = sync.translation) =>
+  const publish = (source: string, text: string, pair: Pair = sync.translation, live = false) =>
     commit((current) => ({
       ...current,
-      captions: publishCaption(
+      captions: (live ? publishLiveCaption : publishCaption)(
         {
           ...(current.captions ?? defaultCaption()),
           sourceLanguage: pair.source,
@@ -1226,7 +1229,7 @@ export function ControlRoom({
                       <div>
                         <h2>แปลสด &amp; ควบคุมซับบนจอ</h2>
                         <p className="control-muted">
-                          เปิด/ปิดซับบนจอ เลือกตำแหน่งบน–ล่าง หรือแยกหน้าต่างซับแปลสดแบบ Realtime ออกไปวางอีกจอได้ทันที
+                          เมื่อเริ่มแปล ระบบจะกันพื้นที่ซับไว้แม้การเชื่อมต่อหลุด กดซ่อนซับเพื่อคืนพื้นที่ให้สไลด์
                         </p>
                       </div>
                       <Button
@@ -1329,7 +1332,24 @@ export function ControlRoom({
                       active={tab === "translate"}
                       settings={sync.translation}
                       onSettings={sync.saveTranslation}
-                      onPublish={publish}
+                      onPublish={(source, text, pair) => publish(source, text, pair, true)}
+                      onTranslationStart={() => {
+                        commit((current) => {
+                          const track = current.captions ?? defaultCaption();
+                          if (track.reserveSpace) return current;
+                          return {
+                            ...current,
+                            captions: { ...track, reserveSpace: true, sequence: track.sequence + 1 },
+                          };
+                        });
+                      }}
+                      onTranslationEnd={() => {
+                        commit((current) =>
+                          current.captions?.liveTranslation
+                            ? { ...current, captions: finishLiveCaption(current.captions) }
+                            : current,
+                        );
+                      }}
                       dockMuted={dockMuted}
                       onDockMutedChange={setDockMuted}
                       onAudioState={setDockAudio}
@@ -2141,7 +2161,7 @@ export function ControlRoom({
                           <span
                             className={`control-source-dot${dockAudio.status === "live" ? " is-online" : ""}`}
                           />
-                          <strong>แปลสด &amp; เสียง</strong>
+                          <strong>Translation</strong>
                           <span className="control-dock-hover-pill">
                             {sync.translation.source} → {sync.translation.target}
                           </span>
@@ -2378,7 +2398,7 @@ export function ControlRoom({
                   onMouseEnter={() => dock.open("translate")}
                   onMouseLeave={dock.cancel}
                 >
-                  แปลสด &amp; เสียง
+                  Translation
                 </TabsTrigger>
                 <TabsTrigger
                   value="stage"

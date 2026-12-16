@@ -74,6 +74,8 @@ export function GeminiDock({
   settings,
   onSettings,
   onPublish,
+  onTranslationStart,
+  onTranslationEnd,
   active = true,
   ready = true,
   roomId,
@@ -85,6 +87,8 @@ export function GeminiDock({
 }: {
   settings: TranslationSettings;
   onSettings: (next: TranslationSettings) => void;
+  onTranslationStart?: () => void;
+  onTranslationEnd?: () => void;
   onPublish: (source: string, text: string, pair?: Pair) => void;
   active?: boolean;
   ready?: boolean;
@@ -169,6 +173,9 @@ export function GeminiDock({
     });
   }, [status, activeSourceKind, activeSourceName, muted, tauriMic]);
   const buf = useRef({ src: "", out: "", last: 0 });
+  const onEndRef = useRef(onTranslationEnd);
+  onEndRef.current = onTranslationEnd;
+  const previousTurn = useRef({ source: "", text: "" });
   const publishRef = useRef(onPublish);
   publishRef.current = onPublish;
   useEffect(() => setGlossary(settings.glossary), [settings.glossary]);
@@ -184,7 +191,14 @@ export function GeminiDock({
       return;
     }
     if (text) {
-      publishRef.current(b.src.trim(), text);
+      const previous = previousTurn.current;
+      // Start a new turn with the previous sentence still in view, rather
+      // than replacing several lines with the first fragment of the next one.
+      const combine = (prior: string, next: string) =>
+        prior ? rollingLine([prior], next, 160).join(" ").trim() : next;
+      const source = b.src.trim();
+      publishRef.current(combine(previous.source, source), combine(previous.text, text));
+      if (final) previousTurn.current = { source, text };
       b.last = Date.now();
     }
     if (final) {
@@ -212,6 +226,7 @@ export function GeminiDock({
   }, []);
 
   const stop = useCallback(() => {
+    const wasRunning = running.current;
     running.current = false;
     meter.end();
     endClauses();
@@ -220,6 +235,8 @@ export function GeminiDock({
     session.current = null;
     releaseMicrophone();
     flush(true);
+    previousTurn.current = { source: "", text: "" };
+    if (wasRunning) onEndRef.current?.();
     setError("");
     setStatus("idle");
   }, [releaseMicrophone, flush, endClauses, meter]);
@@ -412,6 +429,8 @@ export function GeminiDock({
           endClauses();
           releaseMicrophone();
           flush(true);
+          previousTurn.current = { source: "", text: "" };
+          onEndRef.current?.();
         },
         onMessage: (msg) => {
           const sc = msg.serverContent;
@@ -464,6 +483,7 @@ export function GeminiDock({
           },
           { once: true },
         );
+      onTranslationStart?.();
       liveSession.start();
     } catch {
       meter.end();
@@ -498,6 +518,7 @@ export function GeminiDock({
     onSettings(next);
     if (running.current) {
       flush(true);
+      previousTurn.current = { source: "", text: "" };
       if (clauseRun.current) {
         feeder.current.reset();
         startClauses();

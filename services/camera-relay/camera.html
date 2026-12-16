@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>กล้องมือถือ · Live Relay</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #f8faf7;
+        color: #12372c;
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+      }
+      main {
+        max-width: 760px;
+        margin: auto;
+        padding: clamp(16px, 4vw, 32px);
+      }
+      header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        border-bottom: 1px solid #cdded4;
+        padding-bottom: 14px;
+      }
+      strong {
+        font-size: 21px;
+        letter-spacing: -0.6px;
+      }
+      h1 {
+        font-size: 26px;
+        margin: 24px 0 8px;
+      }
+      small,
+      p {
+        color: #4a675d;
+      }
+      video {
+        display: block;
+        width: 100%;
+        max-height: 55dvh;
+        aspect-ratio: 16/9;
+        background: #10271f;
+        border-radius: 18px;
+        object-fit: contain;
+      }
+      video[hidden] {
+        display: none;
+      }
+      button {
+        font: inherit;
+        font-weight: 650;
+        background: #126b49;
+        color: white;
+        border: none;
+        border-radius: 14px;
+        padding: 13px;
+        width: 100%;
+        cursor: pointer;
+      }
+      button:focus-visible {
+        outline: 3px solid #197dff;
+        outline-offset: 3px;
+      }
+      button:disabled {
+        opacity: 0.55;
+      }
+      #stop {
+        background: #922635;
+      }
+      #status {
+        font-weight: 600;
+        margin: 18px 0;
+      }
+      small {
+        display: block;
+        margin-top: 12px;
+        text-align: center;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header><strong>live relay</strong><span>กล้องมือถือ</span></header>
+      <h1>ส่งภาพบรรยากาศ</h1>
+      <p>ถือมือถือแนวนอนและเปิดหน้านี้ค้างไว้ ทีมควบคุมจะเห็นภาพก่อนเลือกขึ้นจอ</p>
+      <video autoplay playsinline muted hidden></video>
+      <div id="status" role="status">กำลังตรวจสอบลิงก์…</div>
+      <button id="start" disabled>เปิดกล้องและส่งภาพ</button>
+      <button id="stop" hidden>หยุดส่งภาพ</button>
+      <small>ส่งเฉพาะวิดีโอ · ไม่เปิดไมค์ · ไม่บันทึกลงไฟล์</small>
+    </main>
+    <script type="module" src="/sender.js"></script>
+  </body>
+</html>

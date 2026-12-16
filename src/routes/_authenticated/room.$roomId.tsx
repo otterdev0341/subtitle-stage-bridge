@@ -156,7 +156,7 @@ function BroadcastRoom() {
       ) : view === "present" ? (
         <PresentMode key={roomId} roomId={roomId} />
       ) : isSourceId(view) ? (
-        <RemoteStation key={`${roomId}-${view}`} roomId={roomId} role={view} />
+        <RemoteStation key={`${roomId}-${view}`} roomId={roomId} role={view} owner={owner} />
       ) : director ? (
         <ControlRoom
           key={roomId}

@@ -14,7 +14,14 @@ vi.mock("@tanstack/react-router", () => ({
 vi.mock("@/components/AccountMenu", () => ({ AccountMenu: () => <span>บัญชี</span> }));
 vi.mock("@/components/present/WalletBadge", () => ({ WalletBadge: () => <span>wallet</span> }));
 vi.mock("@/components/stage/GuestAccessPanel", () => ({ GuestAccessPanel: () => null }));
-vi.mock("@/components/stage/GeminiDock", () => ({ GeminiDock: () => null }));
+const translation = vi.fn((_props: {
+  onTranslationStart: () => void;
+  onTranslationEnd: () => void;
+  onPublish: (source: string, text: string) => void;
+}) => null);
+vi.mock("@/components/stage/GeminiDock", () => ({
+  GeminiDock: (props: Parameters<typeof translation>[0]) => translation(props),
+}));
 vi.mock("@/hooks/use-room-wallet", () => ({
   useRoomWallet: () => ({ wallet: null, error: "", redeem: vi.fn(), setWallet: vi.fn() }),
 }));
@@ -45,13 +52,38 @@ import { defaultLayout } from "@/lib/stage-layout";
 
 afterEach(() => {
   cleanup();
+  translation.mockClear();
   localStorage.clear();
   sessionStorage.clear();
+});
+
+it("broadcasts the reserved subtitle area before speech and keeps it after translation ends", () => {
+  const roomId = "11111111-1111-4111-8111-111111111111";
+  const { container } = render(<ControlRoom roomId={roomId} />);
+  const dock = () => translation.mock.calls.at(-1)![0];
+  const track = () => sendLayout.mock.calls.at(-1)![0].captions;
+  const strip = () => container.querySelector(".control-program .relay-stage-caption-dock");
+  expect(strip()).toBeNull();
+  act(() => dock().onTranslationStart());
+  const reserved = strip();
+  expect(reserved).not.toBeNull();
+  expect(track()).toMatchObject({ reserveSpace: true, text: "" });
+  act(() => dock().onPublish("สวัสดี", "Hello"));
+  const sequence = track().sequence;
+  expect(track()).toMatchObject({ liveTranslation: true, expiresAt: null });
+  act(() => dock().onTranslationEnd());
+  expect(track()).toMatchObject({ liveTranslation: false, reserveSpace: true, sequence: sequence + 1 });
+  expect(strip()).toBe(reserved);
+  expect(JSON.parse(sessionStorage.getItem("relay-program-" + roomId)!).captions).toEqual(track());
+  fireEvent.mouseDown(screen.getByRole("tab", { name: "Translation" }));
+  fireEvent.click(screen.getByRole("button", { name: /ซับเปิดอยู่/ }));
+  expect(track().visible).toBe(false);
 });
 
 it("names the page Stage, lists Deck 1–7 and parks a deck on its own standby image", async () => {
   render(<ControlRoom roomId="11111111-1111-4111-8111-111111111111" />);
   expect(screen.getByRole("heading", { name: "Stage" })).toBeTruthy();
+  expect(screen.getByRole("tab", { name: "Translation" })).toBeVisible();
   expect(screen.getByText("ไปโหมด Meeting")).toBeTruthy();
 
   fireEvent.mouseDown(screen.getByRole("tab", { name: "Decks" }));

@@ -19,7 +19,7 @@ import { useRoomWallet } from "@/hooks/use-room-wallet";
 import { WalletBadge } from "./WalletBadge";
 import { AccountMenu } from "@/components/AccountMenu";
 import type { Pair } from "@/lib/flex-direction";
-import { defaultCaption, publishCaption, type CaptionTrack } from "@/lib/captions";
+import { defaultCaption, finishLiveCaption, publishLiveCaption, type CaptionTrack } from "@/lib/captions";
 import { DEFAULT_HOLD_TEXTS, HOLD_KEY, type HoldTexts } from "@/lib/stage-layout";
 import {
   SIMPLE_LAYOUTS,
@@ -162,7 +162,7 @@ export function PresentMode({ roomId }: { roomId: string }) {
 
   const publish = useCallback((source: string, text: string, pair: Pair = translation.current) => {
     setCaption((current) =>
-      publishCaption(
+      publishLiveCaption(
         {
           ...current,
           sourceLanguage: pair.source,
@@ -321,6 +321,7 @@ export function PresentMode({ roomId }: { roomId: string }) {
           settings={sync.translation}
           onSettings={sync.saveTranslation}
           onPublish={publish}
+          onTranslationEnd={() => setCaption((current) => finishLiveCaption(current))}
         />
       </section>
       {projectorContent}

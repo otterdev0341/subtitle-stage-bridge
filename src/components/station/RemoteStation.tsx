@@ -1,3 +1,4 @@
+import { CameraReceiver } from "./CameraReceiver";
 import { RelayBrand } from "@/components/RelayBrand";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
@@ -25,7 +26,9 @@ import { roomInviteUrl } from "@/lib/room-links";
 import { MicStation } from "./MicStation";
 import { deckLabel, type SourceId } from "@/lib/sources";
 
-export function RemoteStation({ roomId, role }: { roomId: string; role: SourceId }) {
+export function RemoteStation({ roomId, role, owner = false }: { roomId: string; role: SourceId; owner?: boolean }) {
+  const cameraOrigin = owner ? import.meta.env["VITE_CAMERA_RELAY_URL"] : undefined;
+  const [camera, setCamera] = useState(false);
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [starting, setStarting] = useState(false);
   const [senderError, setSenderError] = useState("");
@@ -197,171 +200,178 @@ export function RemoteStation({ roomId, role }: { roomId: string; role: SourceId
         <span className="sender-room">ห้อง {roomId.slice(0, 8).toUpperCase()}</span>
       </header>
       <div className="relay-station-content">
-        <div className="sender-heading">
-          <div>
-            <div className="sender-eyebrow">
-              <FileVideo2 size={16} /> {deckLabel(role)}
-            </div>
-            <h1>แชร์ภาพเข้าห้อง</h1>
-          </div>
-          <span className={`sender-state${sending && !paused ? " is-live" : ""}`} role="status">
-            <span className={sending && !paused ? "relay-live-dot" : "relay-status-wait"} />
-            {sending
-              ? paused
-                ? "พักการส่งภาพ"
-                : "กำลังส่งภาพ"
-              : stream
-                ? "ยังไม่ส่งภาพ"
-                : "ยังไม่ได้เลือกจอ"}
-          </span>
-        </div>
-        <ol className="sender-steps" aria-label="สถานะการแชร์ภาพ">
-          {["เลือกจอ", "เลือกพื้นที่", "ส่งภาพ"].map((label, index) => (
-            <li
-              key={label}
-              className={step === index + 1 ? "is-current" : step > index + 1 ? "is-complete" : ""}
-              aria-current={step === index + 1 ? "step" : undefined}
-            >
-              <span>{step > index + 1 ? <Check size={14} /> : index + 1}</span>
-              {label}
-            </li>
-          ))}
-        </ol>
-        {!stream && (
-          <div className="sender-empty">
-            <MonitorUp size={48} />
-            <h2>ภาพจากเครื่องนี้</h2>
-            <div className="sender-source-types">
-              <span>หน้าจอ</span>
-              <span>หน้าต่าง</span>
-              <span>แท็บ</span>
-            </div>
-            <Button size="lg" disabled={starting} onClick={() => void startSharing()}>
-              {starting ? (
-                <LoaderCircle className="relay-spin" size={18} />
-              ) : (
-                <MonitorUp size={18} />
-              )}
-              {starting ? "กำลังเปิดหน้าจอ…" : "เลือกจอที่จะแชร์"}
-            </Button>
-          </div>
-        )}
-        {stream && editingCrop && (
+        {camera && cameraOrigin ? (
+          <CameraReceiver roomId={roomId} role={role} origin={cameraOrigin} onBack={() => setCamera(false)} />
+        ) : (
           <>
-            {sending && (
-              <div className="sender-edit-notice">กำลังปรับพื้นที่ · ภาพเดิมยังส่งอยู่</div>
-            )}
-            <SenderCropper
-              stream={stream}
-              crop={draftCrop}
-              shape={draftShape}
-              paused={paused}
-              outSize={outSize}
-              onChange={(c, s) => {
-                setDraftCrop(c);
-                setDraftShape(s);
-              }}
-              onPause={changePaused}
-              showPause={false}
-              previewLabel="ภาพที่จะส่ง"
-            />
-            <div className="sender-action-bar">
-              <span className="sender-action-status">
-                {sending ? "รอยืนยันพื้นที่ใหม่" : "ยังไม่มีภาพส่งออก"}
-              </span>
+            <div className="sender-heading">
               <div>
-                <Button disabled={starting} onClick={() => void applySendingCrop()}>
+                <div className="sender-eyebrow">
+                  <FileVideo2 size={16} /> {deckLabel(role)}
+                </div>
+                <h1>แชร์ภาพเข้าห้อง</h1>
+              </div>
+              <span className={`sender-state${sending && !paused ? " is-live" : ""}`} role="status">
+                <span className={sending && !paused ? "relay-live-dot" : "relay-status-wait"} />
+                {sending
+                  ? paused
+                    ? "พักการส่งภาพ"
+                    : "กำลังส่งภาพ"
+                  : stream
+                    ? "ยังไม่ส่งภาพ"
+                    : "ยังไม่ได้เลือกจอ"}
+              </span>
+            </div>
+            <ol className="sender-steps" aria-label="สถานะการแชร์ภาพ">
+              {["เลือกจอ", "เลือกพื้นที่", "ส่งภาพ"].map((label, index) => (
+                <li
+                  key={label}
+                  className={step === index + 1 ? "is-current" : step > index + 1 ? "is-complete" : ""}
+                  aria-current={step === index + 1 ? "step" : undefined}
+                >
+                  <span>{step > index + 1 ? <Check size={14} /> : index + 1}</span>
+                  {label}
+                </li>
+              ))}
+            </ol>
+            {!stream && (
+              <div className="sender-empty">
+                <MonitorUp size={48} />
+                <h2>ภาพจากเครื่องนี้</h2>
+                <div className="sender-source-types">
+                  <span>หน้าจอ</span>
+                  <span>หน้าต่าง</span>
+                  <span>แท็บ</span>
+                </div>
+                <Button size="lg" disabled={starting} onClick={() => void startSharing()}>
                   {starting ? (
-                    <LoaderCircle className="relay-spin" size={16} />
+                    <LoaderCircle className="relay-spin" size={18} />
                   ) : (
-                    <Share2 size={16} />
+                    <MonitorUp size={18} />
                   )}
-                  {sending ? "ใช้พื้นที่นี้" : "เริ่มส่งภาพเฉพาะส่วนนี้"}
+                  {starting ? "กำลังเปิดหน้าจอ…" : "เลือกจอที่จะแชร์"}
                 </Button>
+                {cameraOrigin && <Button variant="outline" disabled={starting} onClick={() => setCamera(true)}>รับภาพจากกล้อง Android</Button>}
+              </div>
+            )}
+            {stream && editingCrop && (
+              <>
                 {sending && (
-                  <Button
-                    disabled={starting}
-                    variant="outline"
-                    onClick={() => setEditingCrop(false)}
+                  <div className="sender-edit-notice">กำลังปรับพื้นที่ · ภาพเดิมยังส่งอยู่</div>
+                )}
+                <SenderCropper
+                  stream={stream}
+                  crop={draftCrop}
+                  shape={draftShape}
+                  paused={paused}
+                  outSize={outSize}
+                  onChange={(c, s) => {
+                    setDraftCrop(c);
+                    setDraftShape(s);
+                  }}
+                  onPause={changePaused}
+                  showPause={false}
+                  previewLabel="ภาพที่จะส่ง"
+                />
+                <div className="sender-action-bar">
+                  <span className="sender-action-status">
+                    {sending ? "รอยืนยันพื้นที่ใหม่" : "ยังไม่มีภาพส่งออก"}
+                  </span>
+                  <div>
+                    <Button disabled={starting} onClick={() => void applySendingCrop()}>
+                      {starting ? (
+                        <LoaderCircle className="relay-spin" size={16} />
+                      ) : (
+                        <Share2 size={16} />
+                      )}
+                      {sending ? "ใช้พื้นที่นี้" : "เริ่มส่งภาพเฉพาะส่วนนี้"}
+                    </Button>
+                    {sending && (
+                      <Button
+                        disabled={starting}
+                        variant="outline"
+                        onClick={() => setEditingCrop(false)}
+                      >
+                        ยกเลิก
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              </>
+            )}
+            {stream && sending && !editingCrop && (
+              <section className="sender-live-preview">
+                <div className="sender-preview-heading">
+                  <h2>ภาพที่ส่งเข้าห้อง</h2>
+                  <span>
+                    {outSize.w || "…"} × {outSize.h || "…"}
+                  </span>
+                </div>
+                {pipelineRef.current && (
+                  <div
+                    className="relay-crop-output"
+                    style={{ aspectRatio: `${outSize.w || 16} / ${outSize.h || 9}` }}
                   >
-                    ยกเลิก
+                    <CroppedVideo stream={pipelineRef.current.stream} />
+                  </div>
+                )}
+                {paused && <p className="sender-edit-notice">พักการส่งภาพ · ปลายทางเห็นจอดำ</p>}
+                <div className="sender-action-bar">
+                  <span className="sender-action-status">
+                    {connected ? "เชื่อมต่อห้องแล้ว" : "กำลังเชื่อมต่อห้อง…"}
+                  </span>
+                  <div>
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        setDraftCrop(crop);
+                        setDraftShape(shape);
+                        setEditingCrop(true);
+                      }}
+                    >
+                      ปรับพื้นที่ส่ง
+                    </Button>
+                    <Button
+                      variant={paused ? "default" : "outline"}
+                      onClick={() => changePaused(!paused)}
+                    >
+                      {paused ? "ส่งต่อ" : "หยุดส่งชั่วคราว"}
+                    </Button>
+                  </div>
+                </div>
+              </section>
+            )}
+            {senderError && (
+              <p className="sender-error" role="alert">
+                {senderError}
+              </p>
+            )}
+            <div className="sender-bottom-bar">
+              <StationConnections
+                connected={connected}
+                participants={participants.length}
+                error={error}
+              />
+              <div>
+                {stream && (
+                  <Button variant="destructive" disabled={starting} onClick={stopSharing}>
+                    <CircleStop size={16} />
+                    หยุดแชร์หน้าจอ
                   </Button>
                 )}
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  title={copied ? "คัดลอกแล้ว" : "คัดลอกลิงก์เข้าห้อง"}
+                  aria-label={copied ? "คัดลอกแล้ว" : "คัดลอกลิงก์เข้าห้อง"}
+                  onClick={() => void copyInvite()}
+                >
+                  {copied ? <Check size={16} /> : <Share2 size={16} />}
+                </Button>
               </div>
             </div>
           </>
         )}
-        {stream && sending && !editingCrop && (
-          <section className="sender-live-preview">
-            <div className="sender-preview-heading">
-              <h2>ภาพที่ส่งเข้าห้อง</h2>
-              <span>
-                {outSize.w || "…"} × {outSize.h || "…"}
-              </span>
-            </div>
-            {pipelineRef.current && (
-              <div
-                className="relay-crop-output"
-                style={{ aspectRatio: `${outSize.w || 16} / ${outSize.h || 9}` }}
-              >
-                <CroppedVideo stream={pipelineRef.current.stream} />
-              </div>
-            )}
-            {paused && <p className="sender-edit-notice">พักการส่งภาพ · ปลายทางเห็นจอดำ</p>}
-            <div className="sender-action-bar">
-              <span className="sender-action-status">
-                {connected ? "เชื่อมต่อห้องแล้ว" : "กำลังเชื่อมต่อห้อง…"}
-              </span>
-              <div>
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    setDraftCrop(crop);
-                    setDraftShape(shape);
-                    setEditingCrop(true);
-                  }}
-                >
-                  ปรับพื้นที่ส่ง
-                </Button>
-                <Button
-                  variant={paused ? "default" : "outline"}
-                  onClick={() => changePaused(!paused)}
-                >
-                  {paused ? "ส่งต่อ" : "หยุดส่งชั่วคราว"}
-                </Button>
-              </div>
-            </div>
-          </section>
-        )}
-        {senderError && (
-          <p className="sender-error" role="alert">
-            {senderError}
-          </p>
-        )}
-        <div className="sender-bottom-bar">
-          <StationConnections
-            connected={connected}
-            participants={participants.length}
-            error={error}
-          />
-          <div>
-            {stream && (
-              <Button variant="destructive" disabled={starting} onClick={stopSharing}>
-                <CircleStop size={16} />
-                หยุดแชร์หน้าจอ
-              </Button>
-            )}
-            <Button
-              variant="ghost"
-              size="icon"
-              title={copied ? "คัดลอกแล้ว" : "คัดลอกลิงก์เข้าห้อง"}
-              aria-label={copied ? "คัดลอกแล้ว" : "คัดลอกลิงก์เข้าห้อง"}
-              onClick={() => void copyInvite()}
-            >
-              {copied ? <Check size={16} /> : <Share2 size={16} />}
-            </Button>
-          </div>
-        </div>
         <details className="sender-mic">
           <summary>ส่งเสียงไมค์เครื่องนี้ไปแปลด้วย (เมื่อผู้พูดอยู่ที่เครื่องนี้)</summary>
           <MicStation roomId={roomId} compact />

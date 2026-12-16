@@ -141,3 +141,15 @@ it("keeps a visible loss count when the next clause succeeds immediately", async
   expect(publish).toHaveBeenCalledTimes(1);
   expect(screen.getByText("แปลไม่สำเร็จ 1 วลีในรอบนี้")).toBeVisible();
 });
+
+it("keeps the previous sentence alongside a short new interpretation after a turn boundary", async () => {
+  localStorage.setItem("relay-translate-mode-v2", "classic");
+  const publish = await startDock();
+  act(() => {
+    api.message({
+      serverContent: { outputTranscription: { text: "Welcome to our event." }, turnComplete: true },
+    });
+    api.message({ serverContent: { outputTranscription: { text: "Today" } } });
+  });
+  expect(publish).toHaveBeenLastCalledWith("", "Welcome to our event. Today");
+});
