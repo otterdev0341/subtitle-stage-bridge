@@ -2,9 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import {
-  afterFailure,
   deriveRoomPin,
-  isLocked,
   normalizePin,
   sameSecret,
   signGuestGrant,
@@ -101,32 +99,19 @@ export const setRequireLogin = createServerFn({ method: "POST" })
 export const joinRoomWithPin = createServerFn({ method: "POST" })
   .inputValidator(z.object({ roomId: z.string().uuid(), pin: z.string().max(20) }))
   .handler(async ({ data }) => {
-    const { db, room } = await readRoom(data.roomId);
+    const { room } = await readRoom(data.roomId);
     if (!room) throw new Error(GUEST_ERRORS.notFound);
     if (room.require_login) throw new Error(GUEST_ERRORS.loginRequired);
     if (!room.is_open) throw new Error(GUEST_ERRORS.closed);
     const now = Date.now();
-    const { data: secret } = await db
-      .from("room_secrets")
-      .select("failed_attempts, locked_until")
-      .eq("room_id", room.id)
-      .maybeSingle();
-    if (isLocked(secret?.locked_until, now)) throw new Error(GUEST_ERRORS.locked);
-    const expected = await deriveRoomPin(pinSecret(), room.id, room.signaling_key);
-    if (!sameSecret(normalizePin(data.pin), expected)) {
-      const next = afterFailure(secret?.failed_attempts ?? 0, now);
-      await db.from("room_secrets").upsert({ room_id: room.id, ...next });
-      if (next.locked_until)
-        await db
-          .from("audit_log")
-          .insert({ room_id: room.id, action: "room.pin_locked", detail: {} });
-      throw new Error(next.locked_until ? GUEST_ERRORS.locked : GUEST_ERRORS.wrongPin);
-    }
-    if (secret?.failed_attempts)
-      await db
-        .from("room_secrets")
-        .update({ failed_attempts: 0, locked_until: null })
-        .eq("room_id", room.id);
+    const { checkRoomPin } = await import("./room-pin-check.server");
+    const result = await checkRoomPin(
+      room,
+      (expected) => sameSecret(normalizePin(data.pin), expected),
+      now,
+    );
+    if (result !== "approved")
+      throw new Error(result === "locked" ? GUEST_ERRORS.locked : GUEST_ERRORS.wrongPin);
     return { grant: await signGuestGrant(pinSecret(), room.id, room.signaling_key, now) };
   });
 

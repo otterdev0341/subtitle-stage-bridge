@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-type Panel = "live" | "decks" | "kv" | "translate" | "timer";
+type Panel = "stream" | "live" | "decks" | "kv" | "translate" | "timer";
 
 /** A deliberate click keeps the selected tray usable across pointer gaps and on touch screens. */
 export function useQuickDock() {
@@ -8,6 +8,7 @@ export function useQuickDock() {
   const [pinned, setPinned] = useState(false);
   const dock = useRef<HTMLElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+  const streamTrigger = useRef<HTMLButtonElement>(null);
   const timerTrigger = useRef<HTMLButtonElement>(null);
   const timer = useRef<number | undefined>(undefined);
   const cancel = useCallback(() => window.clearTimeout(timer.current), []);
@@ -30,7 +31,7 @@ export function useQuickDock() {
     cancel();
     if (!pinned) timer.current = window.setTimeout(close, 220);
   };
-  const toggle = (next: "kv" | "timer") => {
+  const toggle = (next: "kv" | "timer" | "stream") => {
     if (pinned && panel === next) return close();
     cancel();
     setPanel(next);
@@ -47,7 +48,12 @@ export function useQuickDock() {
       if (event.key !== "Escape") return;
       close();
       if (pinned)
-        (panel === "timer" ? timerTrigger : trigger).current?.focus({ preventScroll: true });
+        (panel === "stream"
+          ? streamTrigger
+          : panel === "timer"
+            ? timerTrigger
+            : trigger
+        ).current?.focus({ preventScroll: true });
     };
     document.addEventListener("pointerdown", outside);
     document.addEventListener("focusin", outside);
@@ -65,9 +71,11 @@ export function useQuickDock() {
     ) {
       dock.current
         ?.querySelector<HTMLButtonElement>(
-          panel === "timer"
-            ? ".stage-time-controls button[aria-pressed=true]"
-            : ".control-dock-hover-card",
+          panel === "stream"
+            ? "#quick-dock-panel button"
+            : panel === "timer"
+              ? ".stage-time-controls button[aria-pressed=true]"
+              : ".control-dock-hover-card",
         )
         ?.focus({
           preventScroll: true,
@@ -85,6 +93,7 @@ export function useQuickDock() {
     cancel,
     leave,
     timerTrigger,
+    streamTrigger,
     toggle,
     pin: () => {
       cancel();

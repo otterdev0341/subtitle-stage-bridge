@@ -16,7 +16,7 @@ const MAX_QUEUE = 6 * 1024 * 1024;
 const MAX_SESSIONS = 8;
 
 function verify(message, secret, challenge, now) {
-  const { body, signature } = JSON.parse(message);
+  const { body, signature, monitor } = JSON.parse(message);
   if (
     typeof body !== "string" ||
     typeof signature !== "string" ||
@@ -24,20 +24,73 @@ function verify(message, secret, challenge, now) {
   )
     return null;
   const expected = createHmac("sha256", secret)
-    .update("camera-lease-v1:" + body)
+    .update("camera-lease-v2:" + body)
     .digest();
   if (!timingSafeEqual(expected, Buffer.from(signature, "hex"))) return null;
   const grant = JSON.parse(body);
   if (
     grant.challenge !== challenge ||
     !/^[a-f0-9]{64}$/.test(grant.scope) ||
+    !/^[a-f0-9]{64}$/.test(grant.roomScope) ||
     ![0, 1, 3, 5].includes(grant.delay) ||
     !Number.isSafeInteger(grant.expires) ||
     grant.expires <= now ||
     grant.expires > now + 15000
   )
     return null;
-  return grant;
+  return { ...grant, monitor: monitor === true };
+}
+
+// Measure the phone-to-relay path before the intentional playout delay. No device
+// identifier, IP address, SSID or throughput estimate from another client is used.
+const networkKind = (value) =>
+  ["wifi", "cellular", "ethernet", "offline", "other"].includes(value) ? value : "unknown";
+
+function startMonitor(session, sender, hello) {
+  const now = performance.now();
+  session.metrics = {
+    since: now,
+    received: 0,
+    count: 0,
+    last: null,
+    jitter: 0,
+    network: networkKind(hello.network),
+    rtt: null,
+    ping: null,
+    reportToSender: hello.monitor === true,
+  };
+  const m = session.metrics;
+  sender.on("pong", (data) => {
+    if (m.ping === null || data.toString() !== String(m.ping)) return;
+    m.rtt = Math.round(performance.now() - m.ping);
+    m.ping = null;
+  });
+  m.ping = now;
+  sender.ping(String(now));
+}
+
+function reportNetwork(session) {
+  const m = session.metrics;
+  const now = performance.now();
+  if (!m || now - m.since < 1000 || !open(session.publisher) || !open(session.receiver)) return;
+  const elapsed = now - m.since;
+  const stats = {
+    type: "network",
+    network: m.network,
+    kbps: Math.round((m.received * 8) / elapsed),
+    fps: Math.round((m.count * 1000) / elapsed),
+    rttMs: m.ping !== null && now - m.ping > 2500 ? null : m.rtt,
+    jitterMs: Math.round(m.jitter),
+    ageMs: m.last === null ? null : Math.round(now - m.last),
+  };
+  if (session.monitor && session.receiver.bufferedAmount < 65536) send(session.receiver, stats);
+  if (m.reportToSender && session.publisher.bufferedAmount < 65536) send(session.publisher, stats);
+  m.received = m.count = 0;
+  m.since = now;
+  if (m.ping === null || now - m.ping > 3500) {
+    m.ping = now;
+    session.publisher.ping(String(now));
+  }
 }
 
 // A complete VP8 frame per message, prefixed with its relative capture time in ms.
@@ -58,6 +111,16 @@ function queueFrame(session, data) {
     if (!key) return false;
     session.base = now - pts + session.delay * 1000;
   } else if (pts <= session.lastPts || pts - session.lastPts > 10000) return false;
+  const m = session.metrics;
+  if (m) {
+    if (m.last !== null) {
+      const deviation = Math.abs(now - m.last - (pts - session.lastPts));
+      m.jitter += (deviation - m.jitter) / 16;
+    }
+    m.received += data.length;
+    m.count++;
+    m.last = now;
+  }
   session.lastPts = pts;
   session.lastSeen = Date.now();
   if (now - session.rateStart >= 1000) {
@@ -124,6 +187,29 @@ export function cameraServer({ secret, origins }) {
     maxPayload: MAX_FRAME,
     perMessageDeflate: false,
   });
+  // Serialize PIN attempts across the room's Decks. Only a signed decision
+  // for this socket's nonce can pair it. Regular renewals cannot authorize video.
+  const checking = new Map();
+  function decide(target, admission) {
+    const attempt = checking.get(target.roomScope);
+    if (!attempt || attempt.target !== target || attempt.nonce !== admission.nonce) return;
+    checking.delete(target.roomScope);
+    const { sender, key, hello, accept } = attempt;
+    if (!open(sender)) return;
+    if (admission.result !== "approved") {
+      if (admission.result === "locked") return sender.close(4429, "pin locked");
+      return sender.close(4401, "wrong pin");
+    }
+    if (invites.get(key) !== target || !open(target.receiver) || Date.now() >= target.inviteUntil)
+      return sender.close(1008, "invalid invite");
+    invites.delete(key);
+    accept();
+    target.publisher = sender;
+    target.lastSeen = Date.now();
+    send(sender, { type: "ready", codec: "vp8", delay: target.delay });
+    send(target.receiver, { type: "paired", nickname: hello.nickname });
+    if (target.monitor || hello.monitor) startMonitor(target, sender, hello);
+  }
   const sessions = new Map(),
     invites = new Map();
   server.on("upgrade", (req, socket, head) => {
@@ -139,10 +225,12 @@ export function cameraServer({ secret, origins }) {
     const receiving = req.url === "/v1/receive";
     const challenge = randomUUID();
     const deadline = setTimeout(() => ws.terminate(), 8000);
-    let session;
+    let session, pending;
     if (receiving) send(ws, { challenge });
     ws.on("close", () => {
       clearTimeout(deadline);
+      if (pending && checking.get(pending.target.roomScope) === pending)
+        checking.delete(pending.target.roomScope);
       session?.stop();
     });
     ws.on("error", () => ws.terminate());
@@ -161,13 +249,16 @@ export function cameraServer({ secret, origins }) {
           if (session) {
             if (
               session.scope !== grant.scope ||
+              session.roomScope !== grant.roomScope ||
               session.delay !== grant.delay ||
               session.expires <= Date.now()
             )
               return session.stop();
             session.expires = Math.max(session.expires, grant.expires);
+            if (grant.admission) decide(session, grant.admission);
             return;
           }
+          if (grant.admission) return ws.close(1008, "initial lease required");
           if (sessions.has(grant.scope) || sessions.size >= MAX_SESSIONS)
             return ws.close(1013, "busy");
           clearTimeout(deadline);
@@ -185,6 +276,11 @@ export function cameraServer({ secret, origins }) {
             bytes: 0,
             stop() {
               if (sessions.get(current.scope) !== current) return;
+              const attempt = checking.get(current.roomScope);
+              if (attempt?.target === current) {
+                checking.delete(current.roomScope);
+                attempt.sender.close(1008, "session ended");
+              }
               sessions.delete(current.scope);
               invites.delete(key);
               clearTimeout(current.timer);
@@ -198,22 +294,53 @@ export function cameraServer({ secret, origins }) {
           invites.set(key, session);
           send(ws, { type: "invite", key, expires: session.inviteUntil });
         } else {
-          const { key } = JSON.parse(data.toString());
+          const hello = JSON.parse(data.toString());
+          if (session?.metrics && hello.type === "network") {
+            session.metrics.network = networkKind(hello.network);
+            return;
+          }
+          const { key } = hello;
           const target = invites.get(key);
           if (
             session ||
+            pending ||
             !target ||
             !open(target.receiver) ||
             Date.now() >= Math.min(target.expires, target.inviteUntil)
           )
             return ws.close(1008, "invalid invite");
-          clearTimeout(deadline);
-          invites.delete(key);
-          session = target;
-          target.publisher = ws;
-          target.lastSeen = Date.now();
-          send(ws, { type: "ready", codec: "vp8", delay: target.delay });
-          send(target.receiver, { type: "paired" });
+          if (typeof hello.pin !== "string" || !/^[0-9]{6}$/.test(hello.pin))
+            return ws.close(4401, "pin required");
+          if (checking.has(target.roomScope)) return ws.close(4409, "check pending");
+          const nonce = randomUUID();
+          const proof = createHmac("sha256", secret)
+            .update(JSON.stringify(["camera-pin-v1", target.challenge, nonce, hello.pin]))
+            .digest("hex");
+          const nickname =
+            typeof hello.nickname === "string"
+              ? hello.nickname
+                  .replace(/[\p{Cc}\p{Bidi_Control}]/gu, "")
+                  .trim()
+                  .slice(0, 32)
+              : "";
+          pending = {
+            target,
+            sender: ws,
+            nonce,
+            key,
+            hello: {
+              nickname,
+              monitor: hello.monitor === true,
+              network: networkKind(hello.network),
+            },
+            accept: () => {
+              clearTimeout(deadline);
+              session = target;
+              pending = undefined;
+            },
+          };
+          checking.set(target.roomScope, pending);
+          send(target.receiver, { type: "pin-check", nonce, proof });
         }
       } catch {
         ws.close(1008, "invalid message");
@@ -230,6 +357,7 @@ export function cameraServer({ secret, origins }) {
           : now >= s.inviteUntil)
       )
         s.stop();
+      else reportNetwork(s);
     }
   }, 250);
   watchdog.unref();

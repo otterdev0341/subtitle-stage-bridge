@@ -63,6 +63,24 @@
         width: 100%;
         cursor: pointer;
       }
+      label {
+        display: block;
+        font-weight: 600;
+        margin: 14px 0 6px;
+      }
+      input {
+        width: 100%;
+        border: 1px solid #668379;
+        background: white;
+        color: #12372c;
+        border-radius: 12px;
+        padding: 12px;
+        font: inherit;
+      }
+      input[aria-invalid="true"] {
+        border-color: #922635;
+      }
+      input:focus-visible,
       button:focus-visible {
         outline: 3px solid #197dff;
         outline-offset: 3px;
@@ -90,8 +108,23 @@
       <h1>ส่งภาพบรรยากาศ</h1>
       <p>ถือมือถือแนวนอนและเปิดหน้านี้ค้างไว้ ทีมควบคุมจะเห็นภาพก่อนเลือกขึ้นจอ</p>
       <video autoplay playsinline muted hidden></video>
+      <form id="join" novalidate autocomplete="off">
+        <label for="nickname">ชื่อเล่นกล้อง (ไม่บังคับ)</label>
+        <input id="nickname" maxlength="32" placeholder="เช่น กล้องหน้าเวที" />
+        <label for="pin">PIN ห้อง 6 หลัก</label>
+        <input
+          id="pin"
+          type="password"
+          inputmode="numeric"
+          maxlength="6"
+          pattern="[0-9]{6}"
+          autocomplete="one-time-code"
+          required
+          aria-describedby="status"
+        />
+      </form>
       <div id="status" role="status">กำลังตรวจสอบลิงก์…</div>
-      <button id="start" disabled>เปิดกล้องและส่งภาพ</button>
+      <button form="join" type="submit" id="start" disabled>เปิดกล้องและส่งภาพ</button>
       <button id="stop" hidden>หยุดส่งภาพ</button>
       <small>ส่งเฉพาะวิดีโอ · ไม่เปิดไมค์ · ไม่บันทึกลงไฟล์</small>
     </main>

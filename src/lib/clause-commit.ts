@@ -164,15 +164,17 @@ function commonPrefix(a: string, b: string): number {
  *
  * Interim text is used only up to its last word boundary (the word being spoken may still
  * change). If a later hypothesis rewrites text that was already passed on, the rewrite is
- * skipped until the final text, which then only adds what is new.
+ * held until confirmed by another hypothesis or the final text.
  */
 export class TranscriptFeeder {
   private fed = "";
+  private revision = "";
 
   /** Returns the text to append after an interim hypothesis for the current segment. */
   interim(hypothesis: string): string {
     const stable = stablePart(hypothesis);
     if (stable.startsWith(this.fed)) {
+      this.revision = "";
       const delta = stable.slice(this.fed.length);
       this.fed = stable;
       return delta;
@@ -180,9 +182,21 @@ export class TranscriptFeeder {
     // Some servers send increments instead of whole hypotheses: nothing in common means "new text".
     if (this.fed && commonPrefix(this.fed, hypothesis) < 3 && !this.fed.endsWith(hypothesis)) {
       const piece = stablePart(hypothesis);
+      this.revision = "";
       this.fed += piece;
       return piece;
     }
+    // A correction early in a growing hypothesis used to block every subsequent
+    // interim until final. Confirm the corrected prefix twice before advancing.
+    if (this.revision && stable.startsWith(this.revision) && stable.length > this.fed.length) {
+      const delta = afterSameAmount(this.fed, stable);
+      if (delta.trim()) {
+        this.fed = stable;
+        this.revision = "";
+        return delta;
+      }
+    }
+    this.revision = stable;
     return "";
   }
 
@@ -192,12 +206,13 @@ export class TranscriptFeeder {
     if (text.startsWith(this.fed)) delta = text.slice(this.fed.length);
     else if (commonPrefix(this.fed, text) < 3 && !this.fed.includes(text)) delta = text;
     else delta = afterSameAmount(this.fed, text);
-    this.fed = "";
+    this.reset();
     // A pause separates segments, so the next one must not glue onto this one.
     return delta && !/\s$/.test(delta) ? `${delta} ` : delta;
   }
 
   reset() {
+    this.revision = "";
     this.fed = "";
   }
 }
@@ -210,7 +225,8 @@ function afterSameAmount(fed: string, text: string): string {
   const fedWords = fed.trim().split(/\s+/).filter(Boolean);
   if (fedWords.length > 1) {
     const words = text.trim().split(/\s+/);
-    return words.slice(fedWords.length).join(" ");
+    const rest = words.slice(fedWords.length).join(" ");
+    return rest && /\s$/.test(text) ? rest + " " : rest;
   }
   return text.slice(fed.length);
 }

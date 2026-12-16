@@ -1,3 +1,6 @@
+import { useCameraDirectory } from "@/hooks/use-camera-directory";
+import { CameraTray } from "./CameraTray";
+import { LiveStreamPanel } from "./LiveStreamPanel";
 import { StageTime, StageTimerControls } from "./StageTimer";
 import { defaultStageTimer, updateStageTimer } from "@/lib/stage-timer";
 import { RelayMascot } from "@/components/RelayBrand";
@@ -205,6 +208,7 @@ export function ControlRoom({
   );
   const session = useBroadcastSession(roomId, onCommand);
   const { start, stop, sendLayout } = session;
+  const cameraDirectory = useCameraDirectory(roomId, session.participants);
   const sync = useRoomSync(roomId);
   const wallet = useRoomWallet(roomId);
   const { saveState } = sync;
@@ -667,6 +671,7 @@ export function ControlRoom({
     setNotice("รีเซ็ต HTML Artifact กลับไปหน้าแรกแล้ว");
   };
   const hideDeckLive = (id: SourceId) => {
+    setNotice("");
     commit((current) => ({
       ...current,
       layers: {
@@ -675,12 +680,16 @@ export function ControlRoom({
       },
     }));
   };
-  const isDeckLiveNow = (id: SourceId) =>
+  const isDeckOnProgram = (id: SourceId) =>
     !program.hold &&
+    !program.htmlArtifact?.live &&
     !program.blackout &&
     !program.deckStandby?.[id] &&
-    program.layers[id].visible &&
-    hasDeckSignal(id);
+    program.layers[id].visible;
+  const isDeckLiveNow = (id: SourceId) => isDeckOnProgram(id) && hasDeckSignal(id);
+  const showProgramPreview =
+    tab !== "live" && showMiniLive && hoverDockPanel !== "stream" && !(tab === "stream" && mobile);
+  const toggleCamera = (id: SourceId) => (isDeckLiveNow(id) ? hideDeckLive(id) : showDeckLive(id));
   const liveKv = liveKvItem(kvItems, program);
   const kvTags = useMemo(
     () => normalizeKvTags(kvItems.flatMap((item) => normalizeKvTags(item.tags))),
@@ -1342,6 +1351,21 @@ export function ControlRoom({
                 </div>
               );
             })()}
+          </TabsContent>
+          <TabsContent value="stream" forceMount className="data-[state=inactive]:hidden">
+            <LiveStreamPanel
+              key={roomId}
+              roomId={roomId}
+              origin={import.meta.env["VITE_CAMERA_RELAY_URL"]}
+              occupied={(id) =>
+                session.participants.some((p) => p.role === id) || !!program.holdImages?.[id]
+              }
+              receiving={(id) => !!streams[id]}
+              onProgram={isDeckOnProgram}
+              toggleLive={toggleCamera}
+              directory={cameraDirectory}
+              openPinSettings={() => setInviteOpen(true)}
+            />
           </TabsContent>
           <TabsContent value="sources">
             <section className="control-card html-artifact-card mb-4">
@@ -2094,22 +2118,32 @@ export function ControlRoom({
                       ? " is-compact"
                       : ""
                 }`}
+                data-dock-panel={hoverDockPanel}
                 id="quick-dock-panel"
                 role="region"
                 aria-label={
-                  hoverDockPanel === "timer"
-                    ? "ควบคุมเวลา"
-                    : hoverDockPanel === "live"
-                      ? "ควบคุมกล่องพรีวิว LIVE"
-                      : hoverDockPanel === "kv"
-                        ? "ส่ง KV ขึ้น LIVE ด่วน"
-                        : hoverDockPanel === "decks"
-                          ? "ส่ง Deck ขึ้น LIVE ด่วน"
-                          : "เริ่ม/หยุด แปลสดด้วยค่าที่ตั้งไว้"
+                  hoverDockPanel === "stream"
+                    ? "กล้อง Live Stream"
+                    : hoverDockPanel === "timer"
+                      ? "ควบคุมเวลา"
+                      : hoverDockPanel === "live"
+                        ? "ควบคุมกล่องพรีวิว LIVE"
+                        : hoverDockPanel === "kv"
+                          ? "ส่ง KV ขึ้น LIVE ด่วน"
+                          : hoverDockPanel === "decks"
+                            ? "ส่ง Deck ขึ้น LIVE ด่วน"
+                            : "เริ่ม/หยุด แปลสดด้วยค่าที่ตั้งไว้"
                 }
                 onMouseEnter={dock.cancel}
               >
-                {hoverDockPanel === "timer" ? (
+                {hoverDockPanel === "stream" ? (
+                  <CameraTray
+                    directory={cameraDirectory}
+                    manage={() => switchTab("stream")}
+                    live={isDeckLiveNow}
+                    toggle={toggleCamera}
+                  />
+                ) : hoverDockPanel === "timer" ? (
                   <div onPointerDown={dock.pin}>
                     <StageTimerControls
                       timer={program.timer ?? defaultStageTimer()}
@@ -2432,6 +2466,20 @@ export function ControlRoom({
                   Decks
                 </TabsTrigger>
                 <TabsTrigger
+                  value="stream"
+                  ref={dock.streamTrigger}
+                  onMouseEnter={() => dock.open("stream")}
+                  onKeyDown={(event) => {
+                    if (event.key === "ArrowUp") {
+                      event.preventDefault();
+                      dock.toggle("stream");
+                    }
+                  }}
+                  onMouseLeave={dock.cancel}
+                >
+                  Live Stream
+                </TabsTrigger>
+                <TabsTrigger
                   value="transition"
                   onMouseEnter={() => dock.open(null)}
                   onMouseLeave={dock.cancel}
@@ -2510,7 +2558,7 @@ export function ControlRoom({
         </Tabs>
       </div>
 
-      {tab !== "live" && showMiniLive && (
+      {showProgramPreview && (
         <aside
           className={`mini-live-pip${miniLiveOpen ? " is-open" : " is-min"}${
             hoverDockPanel === "translate" || hoverDockPanel === "live"

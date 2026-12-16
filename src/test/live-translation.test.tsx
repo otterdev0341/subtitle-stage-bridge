@@ -5,6 +5,8 @@ import type { GeminiMessage } from "@/lib/gemini-session";
 
 const api = vi.hoisted(() => ({
   translate: vi.fn(),
+  audio: vi.fn(),
+  ports: [] as Array<{ onmessage: ((e: { data: Float32Array }) => void) | null }>,
   message: (_msg: GeminiMessage) => {},
 }));
 vi.mock("@tanstack/react-start", async (original) => ({
@@ -16,12 +18,14 @@ vi.mock("@/lib/gemini-session", () => ({
     constructor(options: { onMessage: typeof api.message }) {
       api.message = options.onMessage;
     }
+    sendAudio = api.audio;
     start() {}
     stop() {}
   },
 }));
 afterEach(() => {
   cleanup();
+  api.ports.length = 0;
   vi.unstubAllGlobals();
   vi.clearAllMocks();
   localStorage.clear();
@@ -42,14 +46,17 @@ async function startDock() {
       audioWorklet = { addModule: vi.fn() };
       createGain = () => ({ gain: { value: 0 }, connect: vi.fn() });
       createMediaStreamSource = () => ({ connect: vi.fn() });
-      resume = vi.fn();
+      resume = vi.fn().mockResolvedValue(undefined);
       close = vi.fn();
     },
   );
   vi.stubGlobal(
     "AudioWorkletNode",
     class {
-      port = {};
+      port = { onmessage: null };
+      constructor() {
+        api.ports.push(this.port);
+      }
       connect = (node: unknown) => node;
     },
   );
@@ -152,4 +159,24 @@ it("keeps the previous sentence alongside a short new interpretation after a tur
     api.message({ serverContent: { outputTranscription: { text: "Today" } } });
   });
   expect(publish).toHaveBeenLastCalledWith("", "Welcome to our event. Today");
+});
+
+it("rebuilds a stalled worklet with the same microphone and stops its watchdog on unmount", async () => {
+  vi.useFakeTimers();
+  try {
+    await startDock();
+    expect(api.ports).toHaveLength(1);
+    act(() => vi.advanceTimersByTime(4100));
+    expect(api.ports).toHaveLength(2);
+    expect(api.ports[0]?.onmessage).toBeNull();
+    act(() => api.ports[1]?.onmessage?.({ data: new Float32Array(1600).fill(0.2) }));
+    expect(api.audio).toHaveBeenCalledWith(expect.any(String), true);
+    expect(screen.queryByText(/ไม่ได้รับข้อมูลจากไมค์/)).toBeNull();
+    cleanup();
+    act(() => vi.advanceTimersByTime(8000));
+    expect(api.ports).toHaveLength(2);
+    expect(api.ports[1]?.onmessage).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
 });

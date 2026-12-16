@@ -119,3 +119,67 @@ describe("GeminiSession with a transcription setup", () => {
     session.stop();
   });
 });
+
+it("continues interim translation after the recognizer rewrites an early word during long speech", () => {
+  const f = new TranscriptFeeder();
+  f.interim("Today we say hello to everyone ");
+  expect(f.interim("Today we said hello to everyone and we begin")).toBe("");
+  expect(f.interim("Today we said hello to everyone and we begin our conference now")).toBe(
+    "and we begin our conference ",
+  );
+  expect(f.final("Today we said hello to everyone and we begin our conference now.")).toBe("now. ");
+});
+
+it("recovers a silent live socket only during ongoing speech, then resumes without a second mic", async () => {
+  vi.useFakeTimers();
+  Socket.instances = [];
+  vi.stubGlobal("WebSocket", Object.assign(Socket, { OPEN: 1 }));
+  const getToken = vi.fn().mockResolvedValue({ token: "t", model: "transcribe-model" });
+  const publish = vi.fn();
+  const session = new GeminiSession({
+    getToken,
+    prompt: () => "",
+    onState: vi.fn(),
+    onMessage: publish,
+    onFatal: vi.fn(),
+    setup: (model) => ({ model }),
+  });
+  try {
+    session.start();
+    await vi.advanceTimersByTimeAsync(0);
+    const first = Socket.instances[0]!;
+    const ready = { data: JSON.stringify({ setupComplete: {} }) };
+    await first.onmessage?.(ready);
+    for (let i = 0; i < 120; i++) {
+      session.sendAudio("silence", false);
+      vi.advanceTimersByTime(100);
+    }
+    expect(getToken).toHaveBeenCalledTimes(1);
+    for (let i = 0; i < 140; i++) {
+      if (i === 70)
+        await first.onmessage?.({
+          data: JSON.stringify({ serverContent: { interimInputTranscription: { text: "hello" } } }),
+        });
+      session.sendAudio("speech", true);
+      vi.advanceTimersByTime(100);
+    }
+    expect(first.close).not.toHaveBeenCalled();
+    for (let i = 0; i < 20; i++) {
+      session.sendAudio("speech", true);
+      vi.advanceTimersByTime(100);
+    }
+    expect(first.close).toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1200);
+    expect(getToken).toHaveBeenCalledTimes(2);
+    const second = Socket.instances[1]!;
+    await second.onmessage?.(ready);
+    expect(second.send).toHaveBeenCalled();
+    const resumed = { serverContent: { inputTranscription: { text: "back online" } } };
+    await second.onmessage?.({ data: JSON.stringify(resumed) });
+    expect(publish).toHaveBeenLastCalledWith(resumed);
+  } finally {
+    session.stop();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  }
+});

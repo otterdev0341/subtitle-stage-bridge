@@ -1,5 +1,8 @@
 const key = location.hash.slice(1);
 history.replaceState(null, "", location.pathname);
+const form = document.querySelector("#join");
+const pin = document.querySelector("#pin");
+const nickname = document.querySelector("#nickname");
 const start = document.querySelector("#start");
 const stop = document.querySelector("#stop");
 const video = document.querySelector("video");
@@ -18,7 +21,8 @@ function finish(message) {
   stream?.getTracks().forEach((track) => track.stop());
   socket?.close();
   video.srcObject = null;
-  stop.hidden = video.hidden = start.hidden = true;
+  pin.value = "";
+  form.hidden = stop.hidden = video.hidden = start.hidden = true;
   status.textContent = message + " · สแกน QR ใหม่เพื่อเชื่อมต่ออีกครั้ง";
 }
 
@@ -106,17 +110,38 @@ if (!/^[a-zA-Z0-9_-]{32}$/.test(key)) {
   status.textContent = "พร้อมเชื่อมต่อ";
   start.disabled = false;
 }
-start.onclick = async () => {
+function retry(message) {
+  start.disabled = false;
+  pin.disabled = nickname.disabled = false;
+  pin.setAttribute("aria-invalid", "true");
+  status.textContent = message;
+  pin.focus();
+}
+form.onsubmit = (e) => {
+  e.preventDefault();
+  if (ended || start.disabled) return;
+  if (!/^[0-9]{6}$/.test(pin.value)) return retry("กรุณากรอก PIN ห้องให้ครบ 6 หลัก");
+  pin.removeAttribute("aria-invalid");
+  pin.disabled = nickname.disabled = true;
   start.disabled = true;
   status.textContent = "กำลังเชื่อมต่อ…";
   socket = new WebSocket(
     (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/v1/publish",
   );
-  socket.onopen = () => socket.send(JSON.stringify({ key }));
-  socket.onclose = () => finish("การเชื่อมต่อสิ้นสุดหรือลิงก์หมดอายุ");
+  socket.onopen = () => {
+    socket.send(JSON.stringify({ key, pin: pin.value, nickname: nickname.value.trim() }));
+    pin.value = "";
+  };
+  socket.onclose = (event) => {
+    if (ended) return;
+    if (event.code === 4401) return retry("PIN ไม่ถูกต้อง กรุณากรอกใหม่");
+    if (event.code === 4409) return retry("มีอีกกล้องกำลังตรวจ PIN กรุณาลองอีกครั้ง");
+    finish(event.code === 4429 ? "กรอก PIN ผิดหลายครั้ง กรุณารอ 5 นาที" : "การเชื่อมต่อสิ้นสุดหรือลิงก์หมดอายุ");
+  };
   socket.onerror = () => finish("เชื่อมต่อไม่ได้");
   socket.onmessage = async (event) => {
     if (JSON.parse(event.data).type !== "ready" || ended) return;
+    form.hidden = true;
     status.textContent = "รออนุญาตใช้กล้อง";
     try {
       stream = await navigator.mediaDevices.getUserMedia({

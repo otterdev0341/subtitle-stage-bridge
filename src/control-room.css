@@ -4641,3 +4641,108 @@ body:has(.present-mode) {
 @media (max-width: 767px) {
   .kv-tag-filter .kv-filter-pill, .kv-tag-editor button { min-height: 36px; }
 }
+
+.live-stream-panel {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0,1fr);
+}
+.stream-slots {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(108px,100%),1fr));
+  gap: 8px;
+  margin-top: 16px;
+}
+.stream-slots button {
+  height: auto;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 4px;
+}
+.stream-slots small { font-weight: 500; }
+.live-stream-panel .camera-receiver {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: center;
+  text-align: center;
+  min-width: 0;
+}
+.live-stream-panel .camera-receiver [role="group"] {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.live-stream-panel .camera-receiver canvas {
+  width: min(100%, 720px);
+  border-radius: 14px;
+  background: #102e25;
+}
+.live-stream-panel .camera-receiver img { max-width: 100%; }
+.camera-stats { display: grid; gap: 4px; text-align: center; font-size: 14px; }
+.camera-stats strong { color: #116241; }
+.camera-stats strong[data-warning="true"], .live-stream-panel [role="alert"] { color: #943f14; }
+.camera-nickname {
+  display: grid;
+  gap: 5px;
+  width: min(100%, 340px);
+  font-size: 14px;
+  text-align: left;
+  font-weight: 600;
+}
+.camera-nickname input {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  padding: 9px 12px;
+  background: white;
+  color: #14372d;
+  border: 1px solid #709184;
+  border-radius: 12px;
+  font-weight: 400;
+  font-size: 16px;
+  line-height: 1.4;
+}
+.camera-nickname input:focus-visible {
+  outline: 3px solid #196b4b;
+  outline-offset: 2px;
+}
+.camera-empty {
+  color: #e2f8ee;
+  font-size: 14px;
+  padding: 6px 2px;
+}
+.stream-slots button,
+.control-dock-hover-card.camera-card {
+  min-width: 0;
+}
+.stream-slots small,
+.camera-card .control-dock-hover-meta strong {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.camera-card .control-dock-hover-meta {
+  width: 100%;
+}
+.camera-card .control-dock-hover-thumb canvas {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.control-dock-hover-panel[data-dock-panel="stream"] {
+  width: fit-content;
+  min-width: min(380px, calc(100vw - 32px));
+  max-width: min(920px, calc(100vw - 32px));
+}
+@media (min-width: 861px) {
+  .control-dock-hover-panel[data-dock-panel="stream"] {
+    left: 0;
+    transform: none;
+    animation: none;
+  }
+}

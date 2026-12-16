@@ -441,3 +441,20 @@ it("creates tagged KV in the current group and combines tags with category filte
   expect(saved[0]).toMatchObject({ title: "Keynote", tags: ["เช้า"] });
   expect(saved[1]).toMatchObject({ title: "Morning", tags: ["เช้า", "ห้อง A"] });
 });
+
+it("opens the Live Stream tray on hover and with the keyboard without sending a TAKE", () => {
+  render(<ControlRoom roomId="camera-test" />);
+  const trigger = screen.getByRole("tab", { name: "Live Stream" });
+  const calls = sendLayout.mock.calls.length;
+  fireEvent.mouseEnter(trigger);
+  expect(screen.getByRole("region", { name: "กล้อง Live Stream" })).toHaveTextContent(
+    "ยังไม่มีกล้องเชื่อมต่อ",
+  );
+  expect(sendLayout).toHaveBeenCalledTimes(calls);
+  fireEvent.keyDown(trigger, { key: "Escape" });
+  expect(screen.queryByRole("region", { name: "กล้อง Live Stream" })).toBeNull();
+  fireEvent.keyDown(trigger, { key: "ArrowUp" });
+  expect(screen.getByRole("button", { name: "จัดการกล้อง" })).toHaveFocus();
+  fireEvent.keyDown(document, { key: "Escape" });
+  expect(trigger).toHaveFocus();
+});

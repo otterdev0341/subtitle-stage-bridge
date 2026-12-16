@@ -135,6 +135,9 @@ export function GeminiDock({
   const [error, setError] = useState("");
   const [missedClauses, setMissedClauses] = useState(0);
   const [heard, setHeard] = useState("");
+  const [micWarning, setMicWarning] = useState("");
+  const level = useRef<HTMLMeterElement>(null);
+  const disconnectCapture = useRef<(() => void) | null>(null);
   const [line, setLine] = useState("");
   const [glossary, setGlossary] = useState(settings.glossary);
   const running = useRef(false);
@@ -209,6 +212,9 @@ export function GeminiDock({
   }, []);
 
   const releaseMicrophone = useCallback(() => {
+    disconnectCapture.current?.();
+    disconnectCapture.current = null;
+    setMicWarning("");
     // A remote mic's stream belongs to its WebRTC connection; only a local capture is stopped here.
     if (audio.current?.owned) audio.current.stream.getTracks().forEach((track) => track.stop());
     void audio.current?.ctx.close();
@@ -374,12 +380,11 @@ export function GeminiDock({
         URL.revokeObjectURL(url);
       }
       if (!running.current || epoch !== startEpoch.current) return;
-      const node = new AudioWorkletNode(ctx, "pcm-capture");
-      // A silent destination keeps the worklet processing without microphone feedback.
-      const silent = ctx.createGain();
+      const context = ctx;
+      const input = context.createMediaStreamSource(stream);
+      const silent = context.createGain();
       silent.gain.value = 0;
-      ctx.createMediaStreamSource(stream).connect(node);
-      node.connect(silent).connect(ctx.destination);
+      silent.connect(context.destination);
       await ctx.resume();
       if (!running.current || epoch !== startEpoch.current) return;
       const fast = mode === "fast";
@@ -464,9 +469,66 @@ export function GeminiDock({
       });
       session.current = liveSession;
       if (fast) startClauses();
-      node.port.onmessage = (event: MessageEvent<Float32Array>) => {
-        if (mutedRef.current) return;
-        liveSession.sendAudio(toBase64Pcm(event.data));
+      let node: AudioWorkletNode | undefined;
+      let lastFrame = Date.now();
+      let repairs = 0;
+      const disconnect = () => {
+        if (node) {
+          node.port.onmessage = null;
+          node.port.close?.();
+          input.disconnect?.();
+          node.disconnect?.();
+        }
+      };
+      const attach = () => {
+        disconnect();
+        node = new AudioWorkletNode(context, "pcm-capture");
+        input.connect(node);
+        node.connect(silent);
+        node.port.onmessage = (event: MessageEvent<Float32Array>) => {
+          if (!running.current || epoch !== startEpoch.current) return;
+          lastFrame = Date.now();
+          if (repairs) {
+            repairs = 0;
+            setMicWarning("");
+          }
+          if (mutedRef.current) {
+            if (level.current) level.current.value = 0;
+            return;
+          }
+          const samples = event.data;
+          let energy = 0;
+          for (const value of samples) energy += value * value;
+          const rms = Math.sqrt(energy / Math.max(1, samples.length));
+          if (level.current) level.current.value = Math.min(1, rms * 9);
+          liveSession.sendAudio(toBase64Pcm(samples), rms >= 0.009);
+        };
+      };
+      attach();
+      const cancelWatch = workerInterval(() => {
+        if (epoch !== startEpoch.current || !running.current || Date.now() - lastFrame < 3500)
+          return;
+        if (level.current) level.current.value = 0;
+        if (repairs >= 3) {
+          stop();
+          setStatus("error");
+          setError("ไมค์ไม่ส่งเสียงเข้าแอป กรุณาตรวจอุปกรณ์แล้วกดเริ่มแปลใหม่");
+          return;
+        }
+        repairs++;
+        lastFrame = Date.now();
+        setMicWarning("ไม่ได้รับข้อมูลจากไมค์ กำลังเชื่อมต่อเสียงใหม่…");
+        void context.resume().catch(() => {});
+        try {
+          attach();
+        } catch {
+          // The next tick retries, bounded above.
+        }
+      }, 1000);
+      disconnectCapture.current = () => {
+        cancelWatch();
+        disconnect();
+        silent.disconnect?.();
       };
       for (const track of stream.getAudioTracks())
         track.addEventListener(
@@ -487,6 +549,13 @@ export function GeminiDock({
       liveSession.start();
     } catch {
       meter.end();
+      if (epoch === startEpoch.current) {
+        endClauses();
+        session.current?.stop();
+        session.current = null;
+        disconnectCapture.current?.();
+        disconnectCapture.current = null;
+      }
       if (owned) stream?.getTracks().forEach((track) => track.stop());
       if (ctx && ctx.state !== "closed") void ctx.close();
       if (epoch !== startEpoch.current) return;
@@ -676,6 +745,7 @@ export function GeminiDock({
           {micKindLabel(activeSourceKind)}
           {remoteMic ? ` · ${remoteMic.name}` : ""}
         </span>
+        {live && <meter ref={level} aria-label="ระดับเสียงที่ส่งแปล" min={0} max={1} />}
         <span className={`control-gemini-status is-${status}`}>
           {status === "live"
             ? "กำลังแปลสด"
@@ -728,6 +798,11 @@ export function GeminiDock({
       {error && (
         <p className="control-error" role="status">
           {error}
+        </p>
+      )}
+      {micWarning && (
+        <p role="status" className="control-error">
+          {micWarning}
         </p>
       )}
       {missedClauses > 0 && (

@@ -5,8 +5,9 @@ import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { WebSocket } from "ws";
 import { cameraServer } from "./server.mjs";
-import { signCameraLease } from "../../src/lib/camera-lease.ts";
+import { cameraPinProof, signCameraLease } from "../../src/lib/camera-lease.ts";
 
+const pin = "012345";
 const secret = randomBytes(32).toString("hex");
 const origin = "https://app.test";
 const message = async (ws) => (await once(ws, "message", { signal: AbortSignal.timeout(6000) }))[0];
@@ -20,25 +21,37 @@ async function setup(t) {
   const receive = async () => {
     const ws = new WebSocket(url + "/v1/receive", { origin });
     const { challenge } = await event(ws);
-    const grant = async (delay = 0, session = "session", now = Date.now()) =>
-      signCameraLease(secret, challenge, "room", session, "source-c", delay, now);
-    return { ws, grant };
+    const grant = async (delay = 0, session = "session", now = Date.now(), admission) =>
+      signCameraLease(secret, challenge, "room", session, "source-c", delay, now, admission);
+    const decide = async (request, delay = 0, override) => {
+      assert.equal(request.type, "pin-check");
+      assert.deepEqual(Object.keys(request).sort(), ["nonce", "proof", "type"]);
+      const expected = await cameraPinProof(secret, challenge, request.nonce, pin);
+      const result = override ?? (expected === request.proof ? "approved" : "wrong");
+      const signed = await grant(delay, "session", Date.now(), { nonce: request.nonce, result });
+      ws.send(JSON.stringify(signed));
+      return signed;
+    };
+    return { ws, grant, decide };
   };
-  const publish = async (key) => {
+  const publish = async (key, entered = pin) => {
     const ws = new WebSocket(url + "/v1/publish");
     await once(ws, "open");
-    ws.send(JSON.stringify({ key }));
+    ws.send(JSON.stringify({ key, pin: entered, nickname: "กล้องหน้าเวที" }));
     return ws;
   };
   return { receive, publish, url };
 }
 async function pair(t, delay) {
   const { receive, publish } = await setup(t);
-  const { ws, grant } = await receive();
+  const { ws, grant, decide } = await receive();
   ws.send(JSON.stringify(await grant(delay)));
   const { key } = await event(ws);
-  const paired = event(ws);
+  const request = event(ws);
   const sender = await publish(key);
+  const check = await request;
+  const paired = event(ws);
+  await decide(check, delay);
   assert.equal((await event(sender)).type, "ready");
   assert.equal((await paired).type, "paired");
   return { ws, sender, grant, key, publish, receive };
@@ -113,4 +126,71 @@ test("rejects a malformed video payload", async (t) => {
   const { sender } = await pair(t, 0);
   sender.send(Buffer.alloc(100));
   assert.equal((await once(sender, "close"))[0], 1008);
+});
+
+test("monitors mobile upload before buffering and reports a stalled sender and network change", async (t) => {
+  const { receive, url } = await setup(t);
+  const { ws, grant, decide } = await receive();
+  ws.send(JSON.stringify({ ...(await grant(5)), monitor: true }));
+  const { key } = await event(ws);
+  const request = event(ws);
+  const sender = new WebSocket(url + "/v1/publish");
+  await once(sender, "open");
+  sender.send(JSON.stringify({ key, pin, monitor: true, network: "wifi" }));
+  const check = await request;
+  const paired = event(ws);
+  await decide(check, 5);
+  assert.equal((await event(sender)).type, "ready");
+  assert.equal((await paired).type, "paired");
+  const reports = Promise.all([event(ws), event(sender)]);
+  sender.send(frame(0));
+  sender.send(frame(100));
+  const [stats, phone] = await reports;
+  assert.deepEqual(phone, stats);
+  assert.equal(stats.network, "wifi");
+  assert.equal(stats.type, "network");
+  assert.ok(stats.kbps > 0 && stats.fps > 0 && stats.ageMs > 0);
+  assert.ok(Number.isFinite(stats.rttMs) && stats.jitterMs > 0);
+  sender.send(JSON.stringify({ type: "network", network: "cellular" }));
+  const idle = await event(ws);
+  assert.equal(idle.network, "cellular");
+  assert.equal(idle.kbps, 0);
+  assert.equal(idle.fps, 0);
+  assert.ok(idle.ageMs > 1700);
+});
+
+test("QR alone never authorizes video, wrong PIN can retry and admission is bound to one connection", async (t) => {
+  const { receive, publish } = await setup(t);
+  const { ws, grant, decide } = await receive();
+  ws.send(JSON.stringify(await grant()));
+  const { key } = await event(ws);
+  const missing = await publish(key, null);
+  assert.equal((await once(missing, "close"))[0], 4401);
+  const wrong = await publish(key, "999999");
+  const rejected = once(wrong, "close");
+  await decide(await event(ws));
+  assert.equal((await rejected)[0], 4401);
+  const early = await publish(key);
+  const attempt = await event(ws);
+  const disconnected = once(early, "close");
+  early.send(frame(0));
+  assert.equal((await disconnected)[0], 1008);
+  const phone = await publish(key);
+  const current = await event(ws);
+  await decide(attempt);
+  ws.send(JSON.stringify(await grant()));
+  const paired = event(ws);
+  await decide(current);
+  assert.equal((await event(phone)).type, "ready");
+  assert.deepEqual(await paired, { type: "paired", nickname: "กล้องหน้าเวที" });
+});
+test("a signed lockout prevents pairing even with a valid QR", async (t) => {
+  const { receive, publish } = await setup(t);
+  const { ws, grant, decide } = await receive();
+  ws.send(JSON.stringify(await grant()));
+  const { key } = await event(ws);
+  const sender = await publish(key);
+  const rejected = once(sender, "close");
+  await decide(await event(ws), 0, "locked");
+  assert.equal((await rejected)[0], 4429);
 });
