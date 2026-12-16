@@ -53,7 +53,7 @@ This project was built with [Lovable](https://lovable.dev).
 
 รายละเอียดด้านล่างอธิบาย geometry เดิมซึ่งยังใช้ใน **Preview**; การแก้ scene จะมีผลต่อ Program หลัง TAKE
 
-**Live app**: https://subtitle-stage-bridge.lovable.app
+**Live app**: https://live-relay.lovable.app
 
 ## Build with Lovable
 
@@ -203,6 +203,15 @@ Dock เตือนเมื่อ RTT ตั้งแต่ 300 ms, Jitter ต
 - เก็บ `CAMERA_RELAY_SECRET` เป็นค่าสุ่มความลับเดียวกันอย่างน้อย 32 ตัวอักษรใน Secrets ฝั่งเซิร์ฟเวอร์แอปและฝั่ง relay เท่านั้น ตั้ง `CAMERA_ORIGINS` ฝั่ง relay เป็น origin ของแอปและของกล้อง คั่นด้วยจุลภาค เช่น `https://stage.example.org,https://camera.example.org` และตั้ง `VITE_CAMERA_RELAY_URL=https://camera.example.org` ตอน build แอป หากไม่ได้ตั้ง URL แท็บ Live Stream จะแจ้งว่ายังไม่ได้ตั้งค่า
 - สิทธิ์รับภาพผูกกับเจ้าของ ห้องที่เปิดอยู่ รอบเปิดห้อง Deck และการเชื่อมต่อปัจจุบัน ต่อสิทธิ์ทุก 4 วินาที อายุสิทธิ์ 12 วินาที เมื่อจบการเชื่อมต่อจะล้างคิว ภาพกล้องผ่าน relay ในหน่วยความจำโดยไม่มีเสียงและไม่มีการบันทึกไฟล์ ภาพจากการแชร์หน้าจอยังคงส่งแบบ peer-to-peer
 - ทดสอบด้วย `node --test services/camera-relay/relay.test.mjs` จากโฟลเดอร์หลัก เวลาบัฟเฟอร์เป็นเวลาที่ relay เพิ่ม ยังมีเวลาเข้ารหัส เครือข่าย ถอดรหัส และส่งต่อเข้า Stage
+
+### Deploy ด้วย Cloud Run
+
+ใช้ `services/camera-relay` เป็น build context เท่านั้น เช่น `docker build --platform linux/amd64 -t live-relay-camera services/camera-relay` ตัวคอนเทนเนอร์รับค่า `PORT` จาก Cloud Run และฟังที่ `0.0.0.0` โดยไม่ใช้สิทธิ์ root
+
+- แยกบริการกล้องออกจากบริการอื่น ใช้ service account ที่อ่านได้เฉพาะ secret ของกล้อง เปิด HTTPS สาธารณะให้มือถือและเว็บเข้าถึงได้ และจำกัด `CAMERA_ORIGINS` ไว้ที่ origin ของเว็บจริงกับ origin ที่ใช้สร้าง QR
+- ตั้ง min instances เป็น 0 และ max instances เป็น 1 เนื่องจากข้อมูลจับคู่เก็บในหน่วยความจำของแต่ละ instance หลีกเลี่ยงการแบ่ง traffic ระหว่าง revision ตั้ง concurrency ให้รองรับอย่างน้อย 2 connections ต่อคู่กล้อง
+- ตั้ง request timeout 3600 วินาที เมื่อครบเวลาต้องสร้าง QR และจับคู่ใหม่ ดู [ข้อจำกัด WebSocket ของ Cloud Run](https://docs.cloud.google.com/run/docs/triggering/websockets)
+- ตรวจ `/healthz` และ `/camera` แล้ว Publish เว็บพร้อม URL และ secret จากนั้นเปิดห้องที่อนุญาต PIN ใน Chrome สร้าง QR จาก Live Stream และตรวจภาพใน Preview ก่อนนำขึ้น LIVE
 
 ### โปรโตคอลสำหรับแอปกล้อง
 
