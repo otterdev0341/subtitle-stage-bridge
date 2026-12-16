@@ -66,13 +66,15 @@ export function SenderCropper({ stream, crop, shape, paused, outSize, onChange, 
         }} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}>
         <video className="relay-cropper-video" autoPlay muted playsInline onLoadedMetadata={(e) => { const v = e.currentTarget; if (v.videoWidth) setDims({ w: v.videoWidth, h: v.videoHeight }); }} ref={(el) => { if (el && el.srcObject !== stream) el.srcObject = stream; }} />
         <div className={`relay-cropper-box${paused ? " is-paused" : ""}`} style={{ pointerEvents: drawing ? "none" : undefined, left: `${crop.x}%`, top: `${crop.y}%`, width: `${crop.w}%`, height: `${crop.h}%` }} onPointerDown={begin("move")} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}>
-          <span className="relay-cropper-tag">{paused ? "หยุดส่งชั่วคราว" : "ส่วนที่ส่ง"}</span>
+          <span className="relay-cropper-tag">{paused ? "หยุดส่งชั่วคราว" : isFull && drawing ? "ลากเมาส์ตีกรอบส่วนที่ต้องการส่ง" : "ส่วนที่ส่ง"}</span>
           {CORNERS.map((c) => <span key={c} role="button" aria-label={`ลากขอบหรือมุม ${c} เพื่อปรับขนาดพื้นที่ส่ง`} className={`relay-cropper-handle relay-cropper-handle-${c}`} onPointerDown={begin(c)} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end} />)}
         </div>
       </div>
       <div className="relay-cropper-tools">
         <div className="relay-cropper-shapes" role="group" aria-label="รูปทรงพื้นที่ส่ง">
           {CROP_SHAPES.map((s) => <Button key={s.id} type="button" variant="outline" aria-pressed={shape === s.id} className={`relay-cropper-chip${shape === s.id ? " is-active" : ""}`} onClick={() => pick(s.id)}>{s.label}</Button>)}
+          <Button type="button" variant="outline" className="relay-cropper-chip" onClick={() => { setDrawing(false); onChange({ x: 0, y: 0, w: 50, h: 100 }, "free"); }}>ครึ่งซ้าย</Button>
+          <Button type="button" variant="outline" className="relay-cropper-chip" onClick={() => { setDrawing(false); onChange({ x: 50, y: 0, w: 50, h: 100 }, "free"); }}>ครึ่งขวา</Button>
           <Button type="button" variant="outline" className="relay-cropper-chip" onClick={() => { setDrawing(false); onChange({ x: 0, y: 75, w: 100, h: 25 }, "free"); }}>แถบคำบรรยาย</Button>
         </div>
         {showPause && <Button type="button" variant="outline" className={`relay-cropper-chip relay-cropper-pause${paused ? " is-active" : ""}`} onClick={() => onPause(!paused)}>{paused ? <><Play size={13} /> ส่งต่อ</> : <><Pause size={13} /> หยุดส่งชั่วคราว</>}</Button>}
@@ -81,7 +83,7 @@ export function SenderCropper({ stream, crop, shape, paused, outSize, onChange, 
       <div className="sender-crop-result">
       <div className="sender-preview-heading"><h2>{previewLabel}</h2><span>{isFull ? "เต็มจอ" : "เฉพาะพื้นที่เลือก"}</span></div>
       <div className="relay-crop-output" style={{ aspectRatio: `${dims.w * crop.w} / ${dims.h * crop.h}` }}><CroppedVideo stream={stream} crop={crop} /></div>
-      {showPause && <p className="relay-cropper-status">{paused ? "หยุดส่งภาพอยู่ — ห้องควบคุมเห็นจอดำ" : `กำลังส่ง ${outSize.w || "…"}×${outSize.h || "…"}`}</p>}
+      {showPause && <p className="relay-cropper-status">{paused ? "หยุดส่งภาพอยู่ — ห้องควบคุมเห็นจอดำ" : `กำลังส่ง ${outSize.w || "…"}×${outSize.h || "…"} (โหมดคมชัด)`}{!paused && outSize.w > 0 && outSize.w < 420 ? " · พื้นที่เลือกเล็ก ตัวหนังสืออาจแตกเมื่อขยายบนจอใหญ่" : ""}</p>}
       </div>
     </div>
   );

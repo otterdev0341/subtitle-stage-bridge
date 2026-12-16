@@ -9,6 +9,8 @@ export type GeminiMessage = {
   error?: { code?: number; status?: string };
   serverContent?: {
     inputTranscription?: { text?: string };
+    /** Live transcription model: a speculative hypothesis of the segment being spoken. */
+    interimInputTranscription?: { text?: string };
     outputTranscription?: { text?: string };
     turnComplete?: boolean;
   };
@@ -23,18 +25,34 @@ export class GeminiSession {
   private attempts = 0;
   private handle: string | undefined;
   private frames: string[] = [];
+  private voicedSince = 0;
+  private voicedFrames = 0;
+  private lastVoice = 0;
+  private lastHypothesis = "";
+
+  private resetSpeechWatch() {
+    this.voicedFrames = 0;
+    this.lastVoice = 0;
+    this.lastHypothesis = "";
+  }
   private retryTimer: ReturnType<typeof setTimeout> | undefined;
   private setupTimer: ReturnType<typeof setTimeout> | undefined;
   private stableTimer: ReturnType<typeof setTimeout> | undefined;
   private rotateTimer: ReturnType<typeof setTimeout> | undefined;
 
-  constructor(private readonly options: {
-    getToken: () => Promise<{ token: string; model: string }>;
-    prompt: () => string;
-    onState: (status: GeminiStatus, error: string) => void;
-    onMessage: (message: GeminiMessage) => void;
-    onFatal: () => void;
-  }) {}
+  constructor(
+    private readonly options: {
+      getToken: () => Promise<{ token: string; model: string }>;
+      prompt: () => string;
+      onState: (status: GeminiStatus, error: string) => void;
+      onMessage: (message: GeminiMessage) => void;
+      onFatal: () => void;
+      /** Overrides the setup message, for models that are not speech-to-speech interpreters. */
+      setup?: (model: string) => Record<string, unknown>;
+      /** Reconnects before a server-side session limit is reached (no resumption across it). */
+      maxSessionMs?: number;
+    },
+  ) {}
 
   start() {
     if (this.active) return;
@@ -64,7 +82,7 @@ export class GeminiSession {
     this.replace();
   }
 
-  sendAudio(data: string) {
+  sendAudio(data: string, voiced = false) {
     if (!this.active) return;
     if (!this.ready || this.socket?.readyState !== WebSocket.OPEN) {
       // Keep at most two seconds during a short handover, not an unbounded backlog.
@@ -72,8 +90,34 @@ export class GeminiSession {
       if (this.frames.length > 20) this.frames.shift();
       return;
     }
+    // OPEN alone does not mean the transcriber is still answering. Require
+    // sustained voiced audio; pauses, mute and room silence must never cause retries.
+    if (voiced) {
+      const now = Date.now();
+      if (!this.voicedFrames || now - this.lastVoice > 1800) {
+        this.voicedSince = now;
+        this.voicedFrames = 0;
+      }
+      this.lastVoice = now;
+      if (
+        ++this.voicedFrames >= 25 &&
+        now - this.voicedSince >= (this.options.setup ? 8500 : 15000)
+      ) {
+        const stalled = this.socket;
+        this.socket = null;
+        this.ready = false;
+        this.handle = undefined;
+        this.clearTimers();
+        stalled.close(1000);
+        this.frames = [data];
+        this.retry("ยังมีเสียงพูด แต่ไม่ได้รับข้อความ กำลังต่อบริการแปลใหม่…");
+        return;
+      }
+    }
     try {
-      this.socket.send(JSON.stringify({ realtimeInput: { audio: { data, mimeType: "audio/pcm;rate=16000" } } }));
+      this.socket.send(
+        JSON.stringify({ realtimeInput: { audio: { data, mimeType: "audio/pcm;rate=16000" } } }),
+      );
     } catch {
       const socket = this.socket;
       this.socket = null;
@@ -101,13 +145,13 @@ export class GeminiSession {
     this.options.onFatal();
   }
 
-  private retry() {
+  private retry(reason = "การเชื่อมต่อขาดช่วง กำลังเชื่อมต่อใหม่…") {
     if (!this.active) return;
     if (this.attempts >= 5) {
       this.fatal("เชื่อมต่อใหม่ไม่สำเร็จ กรุณาตรวจอินเทอร์เน็ตแล้วกดเริ่มแปลอีกครั้ง");
       return;
     }
-    this.options.onState("reconnecting", "การเชื่อมต่อขาดช่วง กำลังเชื่อมต่อใหม่…");
+    this.options.onState("reconnecting", reason);
     const delay = Math.min(1000 * 2 ** this.attempts++, 16000);
     clearTimeout(this.retryTimer);
     this.retryTimer = setTimeout(() => void this.connect(), delay);
@@ -140,38 +184,65 @@ export class GeminiSession {
       const { token, model } = await this.options.getToken();
       if (!this.active || epoch !== this.epoch) return;
       const socket = new WebSocket(`${GEMINI_LIVE_WS}?access_token=${encodeURIComponent(token)}`);
+      // Decode binary frames synchronously in wire order. Parallel Blob.text()
+      // calls can otherwise deliver a final transcript ahead of its interim.
+      socket.binaryType = "arraybuffer";
       this.socket = socket;
       this.ready = false;
       socket.onopen = () => {
         if (this.socket !== socket || !this.active) return;
-        socket.send(JSON.stringify({ setup: {
-          model: `models/${model}`,
-          generationConfig: { responseModalities: ["AUDIO"] },
-          systemInstruction: { parts: [{ text: this.options.prompt() }] },
-          inputAudioTranscription: {},
-          outputAudioTranscription: {},
-          contextWindowCompression: { slidingWindow: {} },
-          sessionResumption: this.handle ? { handle: this.handle } : {},
-        } }));
+        if (this.options.setup) {
+          socket.send(JSON.stringify({ setup: this.options.setup(model) }));
+          return;
+        }
+        socket.send(
+          JSON.stringify({
+            setup: {
+              model: `models/${model}`,
+              generationConfig: { responseModalities: ["AUDIO"] },
+              systemInstruction: { parts: [{ text: this.options.prompt() }] },
+              inputAudioTranscription: {},
+              outputAudioTranscription: {},
+              contextWindowCompression: { slidingWindow: {} },
+              sessionResumption: this.handle ? { handle: this.handle } : {},
+            },
+          }),
+        );
       };
       socket.onmessage = async (event) => {
         if (this.socket !== socket || !this.active) return;
         try {
           const raw = event.data;
-          const text = typeof raw === "string" ? raw : raw instanceof ArrayBuffer ? new TextDecoder().decode(raw) : await (raw as Blob).text();
+          const text =
+            typeof raw === "string"
+              ? raw
+              : raw instanceof ArrayBuffer
+                ? new TextDecoder().decode(raw)
+                : await (raw as Blob).text();
           if (this.socket !== socket || !this.active) return;
           const message = JSON.parse(text) as GeminiMessage;
           if (message.error) {
-            this.fatal(message.error.code === 429 || message.error.status === "RESOURCE_EXHAUSTED"
-              ? "Gemini จำกัดการใช้งานชั่วคราว กรุณาตรวจโควตาหรือเครดิตก่อนเริ่มใหม่"
-              : "Gemini ไม่รับการเชื่อมต่อ กรุณาตรวจสิทธิ์ของคีย์แล้วลองใหม่");
+            this.fatal(
+              message.error.code === 429 || message.error.status === "RESOURCE_EXHAUSTED"
+                ? "Gemini จำกัดการใช้งานชั่วคราว กรุณาตรวจโควตาหรือเครดิตก่อนเริ่มใหม่"
+                : "Gemini ไม่รับการเชื่อมต่อ กรุณาตรวจสิทธิ์ของคีย์แล้วลองใหม่",
+            );
             return;
           }
           if (message.setupComplete) {
             clearTimeout(this.setupTimer);
             this.ready = true;
+            this.resetSpeechWatch();
             this.options.onState("live", "");
-            this.stableTimer = setTimeout(() => { this.attempts = 0; }, 30000);
+            this.stableTimer = setTimeout(() => {
+              this.attempts = 0;
+            }, 30000);
+            if (this.options.maxSessionMs) {
+              clearTimeout(this.rotateTimer);
+              this.rotateTimer = setTimeout(() => {
+                if (this.socket === socket && this.active) this.replace();
+              }, this.options.maxSessionMs);
+            }
             const frames = this.frames;
             this.frames = [];
             for (const frame of frames) this.sendAudio(frame);
@@ -180,13 +251,26 @@ export class GeminiSession {
           // During generation Gemini temporarily sends resumable=false; retain the
           // last checkpoint rather than discarding the entire interpretation context.
           if (update?.resumable && update.newHandle) this.handle = update.newHandle;
+          const sc = message.serverContent;
+          const hypothesis = sc?.interimInputTranscription?.text;
+          if (
+            sc?.inputTranscription?.text ||
+            sc?.outputTranscription?.text ||
+            (hypothesis && hypothesis !== this.lastHypothesis)
+          ) {
+            this.resetSpeechWatch();
+            this.lastHypothesis = hypothesis ?? "";
+          }
           this.options.onMessage(message);
           if (message.goAway) {
             const seconds = Number.parseFloat(message.goAway.timeLeft ?? "5s");
             clearTimeout(this.rotateTimer);
-            this.rotateTimer = setTimeout(() => {
-              if (this.socket === socket && this.active) this.replace();
-            }, Number.isFinite(seconds) ? Math.max(0, Math.min(5000, (seconds - 1) * 1000)) : 4000);
+            this.rotateTimer = setTimeout(
+              () => {
+                if (this.socket === socket && this.active) this.replace();
+              },
+              Number.isFinite(seconds) ? Math.max(0, Math.min(5000, (seconds - 1) * 1000)) : 4000,
+            );
           }
         } catch {
           // Ignore a malformed frame, rather than crashing the audio receiver.
@@ -211,8 +295,12 @@ export class GeminiSession {
       if (!this.active || epoch !== this.epoch) return;
       clearTimeout(this.setupTimer);
       const message = error instanceof Error ? error.message : "";
-      const terminal = [GEMINI_TOKEN_ERRORS.missing, GEMINI_TOKEN_ERRORS.access,
-        GEMINI_TOKEN_ERRORS.quota, GEMINI_TOKEN_ERRORS.invalid].find((known) => known === message);
+      const terminal = [
+        GEMINI_TOKEN_ERRORS.missing,
+        GEMINI_TOKEN_ERRORS.access,
+        GEMINI_TOKEN_ERRORS.quota,
+        GEMINI_TOKEN_ERRORS.invalid,
+      ].find((known) => known === message);
       if (terminal) this.fatal(terminal);
       else this.retry();
     }

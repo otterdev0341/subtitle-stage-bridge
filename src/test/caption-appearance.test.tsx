@@ -27,6 +27,7 @@ it("retains expired text only during the fade-out and does not erase replacement
   vi.useFakeTimers();
   vi.setSystemTime(1000);
   const track = publishCaption(defaultCaption(), "", "คำแปลแรก", 1000);
+  track.style.animation = "fade";
   const view = render(<CaptionOverlay track={track} />);
   act(() => vi.advanceTimersByTime(12020));
   expect(screen.queryByText("คำแปลแรก")).toBeTruthy();

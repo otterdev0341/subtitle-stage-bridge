@@ -43,6 +43,13 @@
       "when": 1796925476527,
       "tag": "0005_usage_codes_pins_time_wallet",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796926979568,
+      "tag": "0006_block_direct_client_room_reopening",
+      "breakpoints": true
     }
   ]
 }

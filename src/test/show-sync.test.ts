@@ -24,10 +24,18 @@ type Channel = {
 const bus = vi.hoisted(() => ({ channels: [] as Channel[], messages: [] as Packet[] }));
 const access = vi.hoisted(() => ({ open: true, owner: true, key: "current-session" }));
 vi.mock("@/integrations/supabase/client", () => ({
-  supabase: { rpc: vi.fn(async () => ({
-    data: [{ is_open: access.open, is_owner: access.owner, signaling_key: access.open ? access.key : null }],
-    error: null,
-  })) },
+  supabase: {
+    rpc: vi.fn(async () => ({
+      data: [
+        {
+          is_open: access.open,
+          is_owner: access.owner,
+          signaling_key: access.open ? access.key : null,
+        },
+      ],
+      error: null,
+    })),
+  },
 }));
 vi.mock("@/lib/realtime-room", () => ({
   workerInterval: (callback: () => void, ms: number) => {
@@ -72,6 +80,22 @@ afterEach(() => {
   access.owner = true;
 });
 describe("room admission", () => {
+  it("frees the camera slot when its independent sender leaves the room", async () => {
+    const director = renderHook(() => useBroadcastSession("room"));
+    const source = renderHook(() => useBroadcastSession("room", undefined, true));
+    await act(async () => {
+      await director.result.current.start("director");
+      await source.result.current.start("source-c", undefined, "เวที A");
+    });
+    expect(director.result.current.participants[0]).toMatchObject({
+      role: "source-c",
+      cameraName: "เวที A",
+    });
+    act(() => source.result.current.stop());
+    expect(director.result.current.participants).toEqual([]);
+    expect(director.result.current.connected).toBe(true);
+    expect(bus.channels).toHaveLength(1);
+  });
   it("does not join a closed room and stops the outgoing track", async () => {
     access.open = false;
     const station = renderHook(() => useBroadcastSession("closed"));
@@ -87,7 +111,9 @@ describe("room admission", () => {
   it("does not let a non-owner start a director session", async () => {
     access.owner = false;
     const director = renderHook(() => useBroadcastSession("owned"));
-    await act(async () => { await director.result.current.start("director"); });
+    await act(async () => {
+      await director.result.current.start("director");
+    });
     expect(bus.channels).toHaveLength(0);
     expect(director.result.current.connected).toBe(false);
   });

@@ -1,6 +1,5 @@
-import { SHOW_ACTIONS, type ShowCommand } from "@/lib/show-controls";
+import { SHOW_ACTIONS, toggleTarget, type ShowCommand } from "@/lib/show-controls";
 import type { StageLayout } from "@/lib/stage-layout";
-import type { SourceId } from "@/lib/sources";
 
 export function ShowToolbar({
   layout,
@@ -14,15 +13,7 @@ export function ShowToolbar({
   return (
     <div className="control-show-toolbar" role="group" aria-label="คำสั่งขึ้น LIVE ทันที">
       {SHOW_ACTIONS.map(([command, label, key]) => {
-        const source = (
-          {
-            toggleA: "presentation",
-            toggleB: "translation",
-            toggleC: "source-c",
-            toggleD: "source-d",
-            toggleE: "source-e",
-          } as Partial<Record<ShowCommand, SourceId>>
-        )[command];
+        const source = toggleTarget(command);
         const active = source
           ? layout.layers[source].visible
           : command === "blackout"

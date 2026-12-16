@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { useBroadcastSession } from "@/lib/use-broadcast-session";
 import { useShowKeyboard } from "@/hooks/use-show-keyboard";
 import { defaultLayout } from "@/lib/stage-layout";
+import { preloadKvImages } from "@/lib/kv-preload";
 import { SOURCES, emptyStreams } from "@/lib/sources";
 import { roomPath } from "@/lib/room-links";
 import { StageCanvas } from "./StageCanvas";
@@ -15,6 +16,17 @@ export function OutputRoom({ roomId, presenter }: { roomId: string; presenter: b
   const [fullscreen, setFullscreen] = useState(false);
   const [awake, setAwake] = useState(true);
   const [help, setHelp] = useState(false);
+  useEffect(() => {
+    const layout = session.layout;
+    if (!layout) return;
+    const urls = [
+      ...(layout.preloadImages ?? []),
+      ...Object.values(layout.holdImages ?? {}).filter((u): u is string => !!u),
+      ...(layout.hold?.customImage ? [layout.hold.customImage] : []),
+    ];
+    preloadKvImages(urls);
+  }, [session.layout?.preloadImages, session.layout?.holdImages, session.layout?.hold?.customImage]);
+
   useEffect(() => {
     void start("translation-display");
     return stop;
@@ -73,7 +85,10 @@ export function OutputRoom({ roomId, presenter }: { roomId: string; presenter: b
     streams[source.id] =
       session.participants.find((p) => p.role === source.id && p.stream)?.stream ?? null;
   return (
-    <main ref={ref} className={`control-output${fullscreen && !awake ? " is-idle" : ""}`}>
+    <main
+      ref={ref}
+      className={`control-output${presenter ? " is-presenter" : ""}${fullscreen && !awake ? " is-idle" : ""}`}
+    >
       {session.layout ? (
         <StageCanvas
           layout={session.layout}
@@ -84,7 +99,7 @@ export function OutputRoom({ roomId, presenter }: { roomId: string; presenter: b
         />
       ) : (
         <div className="control-output-wait" role="status">
-          รอ Program จาก Control Room…
+          รอ Program จากหน้า Stage…
         </div>
       )}
       {!presenter && (
@@ -99,9 +114,9 @@ export function OutputRoom({ roomId, presenter }: { roomId: string; presenter: b
             <Button variant="outline" onClick={() => setHelp((value) => !value)}>
               ปุ่มลัด · ?
             </Button>
-            <a href={roomPath(roomId, "director")}>กลับ Control Room</a>
+            <a href={roomPath(roomId, "director")}>กลับหน้า Stage</a>
           </div>
-          {session.commandPending && <p role="status">กำลังรอ Control Room ยืนยัน…</p>}
+          {session.commandPending && <p role="status">กำลังรอหน้า Stage ยืนยัน…</p>}
           {session.error && <p role="alert">{session.error}</p>}
           {help && (
             <p>

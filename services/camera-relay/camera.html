@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>กล้องมือถือ · Live Relay</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #f8faf7;
+        color: #12372c;
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+      }
+      main {
+        max-width: 760px;
+        margin: auto;
+        padding: clamp(16px, 4vw, 32px);
+      }
+      header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        border-bottom: 1px solid #cdded4;
+        padding-bottom: 14px;
+      }
+      strong {
+        font-size: 21px;
+        letter-spacing: -0.6px;
+      }
+      h1 {
+        font-size: 26px;
+        margin: 24px 0 8px;
+      }
+      small,
+      p {
+        color: #4a675d;
+      }
+      video {
+        display: block;
+        width: 100%;
+        max-height: 55dvh;
+        aspect-ratio: 16/9;
+        background: #10271f;
+        border-radius: 18px;
+        object-fit: contain;
+      }
+      video[hidden] {
+        display: none;
+      }
+      button {
+        font: inherit;
+        font-weight: 650;
+        background: #126b49;
+        color: white;
+        border: none;
+        border-radius: 14px;
+        padding: 13px;
+        width: 100%;
+        cursor: pointer;
+      }
+      label {
+        display: block;
+        font-weight: 600;
+        margin: 14px 0 6px;
+      }
+      input {
+        width: 100%;
+        border: 1px solid #668379;
+        background: white;
+        color: #12372c;
+        border-radius: 12px;
+        padding: 12px;
+        font: inherit;
+      }
+      input[aria-invalid="true"] {
+        border-color: #922635;
+      }
+      input:focus-visible,
+      button:focus-visible {
+        outline: 3px solid #197dff;
+        outline-offset: 3px;
+      }
+      button:disabled {
+        opacity: 0.55;
+      }
+      #stop {
+        background: #922635;
+      }
+      #status {
+        font-weight: 600;
+        margin: 18px 0;
+      }
+      small {
+        display: block;
+        margin-top: 12px;
+        text-align: center;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header><strong>live relay</strong><span>กล้องมือถือ</span></header>
+      <h1>ส่งภาพบรรยากาศ</h1>
+      <p>ถือมือถือแนวนอนและเปิดหน้านี้ค้างไว้ ทีมควบคุมจะเห็นภาพก่อนเลือกขึ้นจอ</p>
+      <video autoplay playsinline muted hidden></video>
+      <form id="join" novalidate autocomplete="off">
+        <label for="nickname">ชื่อเล่นกล้อง (ไม่บังคับ)</label>
+        <input id="nickname" maxlength="32" placeholder="เช่น กล้องหน้าเวที" />
+        <label for="pin">PIN ห้อง 6 หลัก</label>
+        <input
+          id="pin"
+          type="password"
+          inputmode="numeric"
+          maxlength="6"
+          pattern="[0-9]{6}"
+          autocomplete="one-time-code"
+          required
+          aria-describedby="status"
+        />
+      </form>
+      <div id="status" role="status">กำลังตรวจสอบลิงก์…</div>
+      <button form="join" type="submit" id="start" disabled>เปิดกล้องและส่งภาพ</button>
+      <button id="stop" hidden>หยุดส่งภาพ</button>
+      <small>ส่งเฉพาะวิดีโอ · ไม่เปิดไมค์ · ไม่บันทึกลงไฟล์</small>
+    </main>
+    <script type="module" src="/sender.js"></script>
+  </body>
+</html>

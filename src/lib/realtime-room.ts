@@ -12,22 +12,26 @@ import { supabase } from "@/integrations/supabase/client";
  */
 let client: SupabaseClient | undefined;
 
-export function roomRealtime(): Pick<SupabaseClient, "channel" | "removeChannel"> {
-  if (typeof window === "undefined" || typeof Worker === "undefined") return supabase;
-  if (client) return client;
+// A camera in the director tab must join as a distinct sender. Supabase shares
+// channels by topic on one client and does not echo self broadcasts.
+export function roomRealtime(isolated = false): Pick<SupabaseClient, "channel" | "removeChannel"> {
+  if (typeof window === "undefined" || (!isolated && typeof Worker === "undefined"))
+    return supabase;
+  if (client && !isolated) return client;
   const url = import.meta.env["VITE_SUPABASE_URL"] as string | undefined;
   const key = import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"] as string | undefined;
   if (!url || !key) return supabase;
-  client = createClient(url, key, {
-    realtime: { worker: true },
+  const next = createClient(url, key, {
+    realtime: { worker: typeof Worker !== "undefined" },
     auth: {
       persistSession: false,
       autoRefreshToken: false,
       detectSessionInUrl: false,
-      storageKey: "relay-room-realtime",
+      storageKey: isolated ? "relay-camera-" + crypto.randomUUID() : "relay-room-realtime",
     },
   });
-  return client;
+  if (!isolated) client = next;
+  return next;
 }
 
 /**

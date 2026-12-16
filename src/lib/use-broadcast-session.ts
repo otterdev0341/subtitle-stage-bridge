@@ -30,6 +30,7 @@ type RoomMessage = {
   from?: string;
   to?: string;
   role?: BroadcastRole;
+  cameraName?: string | undefined;
   sdp?: RTCSessionDescriptionInit;
   candidate?: RTCIceCandidateInit;
   text?: string;
@@ -37,12 +38,18 @@ type RoomMessage = {
   layout?: BroadcastLayout;
   layoutSequence?: number;
 };
-type Participant = { id: string; role: ParticipantRole; stream?: MediaStream };
+type Participant = {
+  id: string;
+  role: ParticipantRole;
+  cameraName?: string | undefined;
+  stream?: MediaStream;
+};
 export type BroadcastLayout = StageLayout;
 
 export function useBroadcastSession(
   roomId: string,
   onCommand?: (command: ShowCommand) => StageLayout,
+  isolated = false,
 ) {
   const commandHandler = useRef(onCommand);
   commandHandler.current = onCommand;
@@ -54,6 +61,7 @@ export function useBroadcastSession(
   const [error, setError] = useState("");
   const [caption, setCaption] = useState("");
   const [layout, setLayout] = useState<BroadcastLayout | null>(null);
+  const realtimeRef = useRef<ReturnType<typeof roomRealtime> | null>(null);
   const channelRef = useRef<RealtimeChannel | null>(null);
   const connectionsRef = useRef(new Map<string, RTCPeerConnection>());
   const candidateQueueRef = useRef(new Map<string, RTCIceCandidateInit[]>());
@@ -96,7 +104,8 @@ export function useBroadcastSession(
     streamRef.current = null;
     const channel = channelRef.current;
     channelRef.current = null;
-    if (channel) void roomRealtime().removeChannel(channel);
+    if (channel) void realtimeRef.current?.removeChannel(channel);
+    realtimeRef.current = null;
     setParticipants([]);
     setConnected(false);
   }, [broadcast]);
@@ -152,7 +161,7 @@ export function useBroadcastSession(
   );
 
   const start = useCallback(
-    async (role: BroadcastRole, stream?: MediaStream) => {
+    async (role: BroadcastRole, stream?: MediaStream, cameraName?: string) => {
       if (activeRef.current) return;
       const attempt = ++startAttempt.current;
       const access = await getRoomAccess(roomId).catch(() => null);
@@ -174,7 +183,8 @@ export function useBroadcastSession(
       streamRef.current = stream ?? null;
       activeRef.current = true;
 
-      const channel = roomRealtime().channel(`broadcast-session-${access?.signaling_key}`, {
+      realtimeRef.current = roomRealtime(isolated);
+      const channel = realtimeRef.current.channel(`broadcast-session-${access?.signaling_key}`, {
         config: { broadcast: { self: false, ack: true } },
       });
       channelRef.current = channel;
@@ -214,7 +224,11 @@ export function useBroadcastSession(
           if (!remoteStream) return;
           setParticipants((current) => {
             const others = current.filter((participant) => participant.id !== remoteId);
-            return [...others, { id: remoteId, role: remoteRole, stream: remoteStream }];
+            const existing = current.find((p) => p.id === remoteId);
+            return [
+              ...others,
+              { ...existing, id: remoteId, role: remoteRole, stream: remoteStream },
+            ];
           });
         };
         let disconnectTimer: ReturnType<typeof setTimeout> | undefined;
@@ -349,7 +363,7 @@ export function useBroadcastSession(
             return;
           }
           if (message.action === "hello" && isSourceId(role)) {
-            sendSignal({ action: "ready", from: selfId, role });
+            sendSignal({ action: "ready", from: selfId, role, cameraName });
             return;
           }
           if (
@@ -386,6 +400,13 @@ export function useBroadcastSession(
           ) {
             const remoteId = message.from;
             const remoteRole = message.role;
+            const name =
+              typeof message.cameraName === "string"
+                ? message.cameraName
+                    .slice(0, 32)
+                    .replace(/[\p{Cc}\p{Bidi_Control}]/gu, "")
+                    .trim()
+                : undefined;
             remoteStationsRef.current.set(remoteId, remoteRole);
             for (const stageId of stageScreensRef.current) {
               sendSignal({
@@ -410,10 +431,10 @@ export function useBroadcastSession(
               current.some((participant) => participant.id === message.from)
                 ? current.map((participant) =>
                     participant.id === remoteId
-                      ? { ...participant, role: remoteRole }
+                      ? { ...participant, role: remoteRole, cameraName: name }
                       : participant,
                   )
-                : [...current, { id: remoteId, role: remoteRole }],
+                : [...current, { id: remoteId, role: remoteRole, cameraName: name }],
             );
             void (async () => {
               const connection = await createPeer(remoteId, remoteRole);
@@ -466,7 +487,8 @@ export function useBroadcastSession(
             })().catch(() => setError("ส่งภาพไปยังจอฉายไม่สำเร็จ กรุณาลองใหม่"));
             return;
           }
-          if (message.to !== selfId || !message.from) return;
+          // Leave is broadcast to every peer, unlike directed SDP/ICE messages.
+          if (!message.from || (message.action !== "left" && message.to !== selfId)) return;
           const remoteId = message.from;
 
           if (
@@ -531,7 +553,7 @@ export function useBroadcastSession(
             setConnected(true);
             setError("");
             const action = role === "director" ? "hello" : "ready";
-            sendSignal({ action, from: selfIdRef.current, role });
+            sendSignal({ action, from: selfIdRef.current, role, cameraName });
             handshakeTimerRef.current?.();
             // Worker-timed so a hidden Control Room keeps announcing itself on time.
             handshakeTimerRef.current = workerInterval(() => {
@@ -540,7 +562,7 @@ export function useBroadcastSession(
                 handshakeTimerRef.current = null;
                 return;
               }
-              sendSignal({ action, from: selfIdRef.current, role });
+              sendSignal({ action, from: selfIdRef.current, role, cameraName });
             }, 5000);
           }
           if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
@@ -556,7 +578,7 @@ export function useBroadcastSession(
         }
       }
     },
-    [roomId, stop],
+    [roomId, stop, isolated],
   );
 
   useEffect(() => () => stop(), [stop]);

@@ -1,3 +1,4 @@
+import { SOURCES, type SourceId } from "./sources";
 import { applyTemplate, BUILT_IN_TEMPLATES, type StageLayout } from "./stage-layout";
 
 export const SHOW_ACTIONS = [
@@ -10,11 +11,13 @@ export const SHOW_ACTIONS = [
   ["slot3", "Layout 3", "6"],
   ["slot4", "Layout 4", "7"],
   ["slot5", "Layout 5", "8"],
-  ["toggleB", "แสดง/ซ่อน B", "H"],
-  ["toggleA", "แสดง/ซ่อน A", "P"],
-  ["toggleC", "แสดง/ซ่อน C", "C"],
-  ["toggleD", "แสดง/ซ่อน D", "D"],
-  ["toggleE", "แสดง/ซ่อน E", "E"],
+  ["toggleA", "Deck 1", "P"],
+  ["toggleB", "Deck 2", "H"],
+  ["toggleC", "Deck 3", "C"],
+  ["toggleD", "Deck 4", "D"],
+  ["toggleE", "Deck 5", "E"],
+  ["toggleF", "Deck 6", "G"],
+  ["toggleG", "Deck 7", "J"],
   ["captions", "แสดง/ซ่อนซับ", "S"],
   ["blackout", "จอดำ", "K"],
 ] as const;
@@ -28,6 +31,11 @@ export function commandForKey(event: Pick<KeyboardEvent, "key" | "code">): ShowC
       event.code === (/[0-9]/.test(key) ? `Digit${key}` : `Key${key}`),
   )?.[0];
 }
+/** Which deck a toggle command shows or hides (toggleA → Deck 1 … toggleG → Deck 7). */
+export function toggleTarget(command: ShowCommand): SourceId | undefined {
+  if (!command.startsWith("toggle")) return undefined;
+  return SOURCES.find((s) => s.letter === command.slice(-1))?.id;
+}
 export function reduceShowCommand(layout: StageLayout, command: ShowCommand): StageLayout {
   if (command === "captions")
     return {
@@ -36,20 +44,12 @@ export function reduceShowCommand(layout: StageLayout, command: ShowCommand): St
         ? { captions: { ...layout.captions, visible: !layout.captions.visible } }
         : {}),
     };
-  if (command === "live") return { ...layout, hold: null, blackout: false };
+  if (command === "live") return { ...layout, hold: null, blackout: false, deckStandby: {} };
   if (command === "blackout") return { ...layout, blackout: !layout.blackout };
   if (command === "wait" || command === "title" || command === "technical")
     return { ...layout, hold: { id: command, target: "stage" }, blackout: false };
   if (command.startsWith("toggle")) {
-    const name = (
-      {
-        toggleA: "presentation",
-        toggleB: "translation",
-        toggleC: "source-c",
-        toggleD: "source-d",
-        toggleE: "source-e",
-      } as const
-    )[command as "toggleA" | "toggleB" | "toggleC" | "toggleD" | "toggleE"];
+    const name = toggleTarget(command)!;
     return {
       ...layout,
       layers: {

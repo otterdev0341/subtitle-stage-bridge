@@ -27,7 +27,7 @@ vi.mock("@tanstack/react-router", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@tanstack/react-router")>()),
   Link: ({ children }: React.PropsWithChildren) => <a>{children}</a>,
 }));
-import { RemoteStation } from "@/routes/_authenticated/room.$roomId";
+import { RemoteStation } from "@/components/station/RemoteStation";
 
 afterEach(() => {
   cleanup();
@@ -94,3 +94,29 @@ describe.each(["presentation", "translation", "source-c", "source-d", "source-e"
     });
   },
 );
+
+it("keeps a near-full crop on the canvas and never forwards the raw video track", async () => {
+  const track = {
+    getSettings: () => ({ width: 1920, height: 1080 }),
+    addEventListener: vi.fn(),
+    stop: vi.fn(),
+    clone: vi.fn(),
+  };
+  const raw = { getVideoTracks: () => [track], getTracks: () => [track] };
+  vi.stubGlobal("navigator", {
+    ...navigator,
+    mediaDevices: { getDisplayMedia: vi.fn().mockResolvedValue(raw) },
+  });
+  const crop = { x: 0.5, y: 0, w: 99.5, h: 100 };
+  localStorage.setItem(
+    "botnoi-relay-crop-edge-presentation",
+    JSON.stringify({ crop, shape: "free" }),
+  );
+  render(<RemoteStation roomId="edge" role="presentation" />);
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: "เลือกจอที่จะแชร์" })));
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: "เริ่มส่งภาพเฉพาะส่วนนี้" })));
+  expect(pipelines[0]?.crop).toEqual(crop);
+  expect(track.clone).not.toHaveBeenCalled();
+  expect(session.start).toHaveBeenCalledTimes(1);
+  expect(session.start.mock.calls[0]?.[1]).not.toBe(raw);
+});

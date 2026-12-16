@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { defaultCaption, type CaptionTrack } from "@/lib/captions";
-import { CaptionAppearance } from "./CaptionAppearance";
 
 /** Manual subtitle layer on Program: type, publish, hold, hide, clear and style. */
 export function CaptionControls({
@@ -87,7 +86,6 @@ export function CaptionControls({
           </label>
         ))}
       </div>
-      <CaptionAppearance track={track} onChange={onChange} />
     </div>
   );
 }

@@ -26,13 +26,24 @@ export function CaptionAppearance({ track, onChange }: {
         การเคลื่อนไหวคำแปล
         <select value={style.animation} onChange={(event) => {
           const animation = event.target.value;
-          if (animation !== "none" && animation !== "fade" && animation !== "fill-fade") return;
+          if (animation !== "none" && animation !== "fade" && animation !== "fill-fade" && animation !== "typewriter") return;
           onChange({ ...track, style: { ...style, animation } });
         }}>
+          <option value="typewriter">พิมพ์ทีละคำ (Typewriter)</option>
           <option value="fill-fade">เติมข้อความ + จางเข้า–ออก</option>
           <option value="fade">จางเข้า–ออก</option>
           <option value="none">ไม่มี</option>
         </select>
+      </label>
+      <label className="control-checkbox">
+        <input
+          type="checkbox"
+          checked={style.showLogo !== false}
+          onChange={(event) =>
+            onChange({ ...track, style: { ...style, showLogo: event.target.checked } })
+          }
+        />
+        แสดงโลโก้มุมซ้ายบนของซับ
       </label>
     </div>
   );
