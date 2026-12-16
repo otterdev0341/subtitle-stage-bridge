@@ -3,6 +3,7 @@ import { CameraName } from "./CameraTray";
 import { useState } from "react";
 import { Smartphone } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { MobileCameraReceiver } from "@/components/station/MobileCameraReceiver";
 import { CameraReceiver } from "@/components/station/CameraReceiver";
 import { SOURCES, type SourceId } from "@/lib/sources";
 
@@ -37,40 +38,34 @@ export function LiveStreamPanel({
               <Smartphone className="mr-1.5 inline" size={18} />
               Live Stream
             </h2>
-            <p className="control-muted">
-              {origin
-                ? "เลือก Deck ว่างเพื่อรับภาพจากมือถือ แล้วตรวจภาพก่อนส่งขึ้นจอ"
-                : "ยังไม่ได้เชื่อมเซิร์ฟเวอร์กล้อง กรุณาตั้งค่า VITE_CAMERA_RELAY_URL เพื่อเปิดรับภาพ"}
-            </p>
+            <p className="control-muted">เลือก Deck ว่างเพื่อรับภาพจากมือถือ แล้วตรวจภาพก่อนส่งขึ้นจอ</p>
           </div>
-          {origin && openPinSettings && (
+          {openPinSettings && (
             <Button variant="outline" onClick={openPinSettings}>
               ดู PIN ห้อง
             </Button>
           )}
         </div>
-        {origin && (
-          <div className="stream-slots" role="group" aria-label="เลือก Deck รับภาพจากมือถือ">
-            {SOURCES.map(({ id, name }) => {
-              const reserved = slots.includes(id);
-              const busy = occupied(id);
-              const camera = directory?.cameras.find((c) => c.id === id);
-              const label =
-                (reserved || camera) && (directory?.aliases[id]?.trim() || camera?.nickname);
-              return (
-                <Button
-                  key={id}
-                  variant="outline"
-                  disabled={reserved || busy}
-                  onClick={() => setSlots((prev) => [...prev, id])}
-                >
-                  {name}
-                  <small>{label || (reserved ? "กล้องมือถือ" : busy ? "ใช้งานอยู่" : "ว่าง")}</small>
-                </Button>
-              );
-            })}
-          </div>
-        )}
+        <div className="stream-slots" role="group" aria-label="เลือก Deck รับภาพจากมือถือ">
+          {SOURCES.map(({ id, name }) => {
+            const reserved = slots.includes(id);
+            const busy = occupied(id);
+            const camera = directory?.cameras.find((c) => c.id === id);
+            const label =
+              (reserved || camera) && (directory?.aliases[id]?.trim() || camera?.nickname);
+            return (
+              <Button
+                key={id}
+                variant="outline"
+                disabled={reserved || busy}
+                onClick={() => setSlots((prev) => [...prev, id])}
+              >
+                {name}
+                <small>{label || (reserved ? "กล้องมือถือ" : busy ? "ใช้งานอยู่" : "ว่าง")}</small>
+              </Button>
+            );
+          })}
+        </div>
       </section>
       {directory?.cameras
         .filter((c) => !slots.includes(c.id) && !c.local)
@@ -82,8 +77,20 @@ export function LiveStreamPanel({
             </Button>
           </section>
         ))}
-      {origin &&
-        slots.map((id) => (
+      {slots.map((id) =>
+        !origin ? (
+          <MobileCameraReceiver
+            key={id}
+            roomId={roomId}
+            deck={id}
+            directory={directory}
+            busy={occupied(id)}
+            receiving={receiving(id)}
+            live={onProgram(id)}
+            toggle={() => toggleLive(id)}
+            onBack={() => setSlots((prev) => prev.filter((s) => s !== id))}
+          />
+        ) : (
           <CameraReceiver
             key={id}
             {...(directory ? { onCamera: directory.report } : {})}
@@ -101,7 +108,8 @@ export function LiveStreamPanel({
           >
             {directory && <CameraName directory={directory} id={id} />}
           </CameraReceiver>
-        ))}
+        ),
+      )}
     </div>
   );
 }

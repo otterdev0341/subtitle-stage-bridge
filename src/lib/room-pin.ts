@@ -105,3 +105,31 @@ export function storeGuestGrant(roomId: string, grant: string | null) {
     // Without storage the guest re-enters the PIN after a reload.
   }
 }
+
+// A QR authenticates the destination, never the phone. The signaling topic is
+// derived separately and is only returned after the server accepts the PIN.
+export async function cameraInvitation(
+  secret: string,
+  room: { id: string; signaling_key: string },
+  deck: string,
+  stamp: string = `${Date.now() + 120_000}.${crypto.randomUUID()}`,
+) {
+  const scope = JSON.stringify([room.id, room.signaling_key, deck, stamp]);
+  const signature = hex(await hmac(secret, "camera-invite:v1:" + scope));
+  const topic = hex(await hmac(secret, "camera-signal:v1:" + scope));
+  return { ticket: stamp + "." + signature, topic };
+}
+
+export async function verifyCameraInvitation(
+  secret: string,
+  room: { id: string; signaling_key: string },
+  deck: string,
+  ticket: string,
+  now: number,
+) {
+  const [expires, nonce] = ticket.split(".");
+  if (!nonce || !expires || !Number.isSafeInteger(Number(expires)) || Number(expires) <= now)
+    return null;
+  const expected = await cameraInvitation(secret, room, deck, expires + "." + nonce);
+  return sameSecret(expected.ticket, ticket) ? expected.topic : null;
+}

@@ -1,12 +1,6 @@
 import { SOURCES, isSourceId, type SourceId } from "./sources";
 export type RoomLinkView =
-  | "director"
-  | "present"
-  | "mic"
-  | SourceId
-  | "stage"
-  | "presenter"
-  | "captions";
+  "director" | "present" | "mic" | SourceId | "stage" | "presenter" | "captions";
 
 export function roomPath(roomId: string, view: RoomLinkView): string {
   if (isSourceId(view) && view.startsWith("source-"))
@@ -51,4 +45,10 @@ export function parseRoomView(search: Record<string, unknown>): RoomLinkView {
     value === "captions"
     ? value
     : "director";
+}
+
+export function mobileCameraUrl(origin: string, roomId: string, deck: SourceId, ticket: string) {
+  const url = new URL(joinInviteUrl(origin, roomId, deck));
+  url.searchParams.set("camera", ticket);
+  return url.href;
 }

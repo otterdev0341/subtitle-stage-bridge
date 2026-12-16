@@ -1,7 +1,10 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { isSourceId, type SourceId } from "./sources";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import {
+  cameraInvitation,
+  verifyCameraInvitation,
   deriveRoomPin,
   normalizePin,
   sameSecret,
@@ -130,4 +133,43 @@ export const getGuestRoomAccess = createServerFn({ method: "POST" })
       is_owner: false,
       signaling_key: valid ? room.signaling_key : null,
     };
+  });
+
+const cameraTarget = z.object({ roomId: z.string().uuid(), deck: z.custom<SourceId>(isSourceId) });
+
+export const createMobileInvite = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator(cameraTarget)
+  .handler(async ({ data, context }) => {
+    const { room } = await readRoom(data.roomId);
+    if (!room || room.owner_id !== context.userId || !room.is_open)
+      return { error: GUEST_ERRORS.closed } as const;
+    if (room.require_login)
+      return { error: "เปิดการเข้าห้องด้วย PIN ในเมนูดู PIN ห้องก่อนสร้าง QR" } as const;
+    return cameraInvitation(pinSecret(), room, data.deck);
+  });
+
+export const joinMobileCamera = createServerFn({ method: "POST" })
+  .validator(cameraTarget.extend({ ticket: z.string().max(150), pin: z.string().regex(/^\d{6}$/) }))
+  .handler(async ({ data }) => {
+    const { room } = await readRoom(data.roomId);
+    if (!room?.is_open || room.require_login)
+      return { error: "ห้องปิดอยู่หรือไม่อนุญาตให้เข้าด้วย PIN" } as const;
+    const topic = await verifyCameraInvitation(
+      pinSecret(),
+      room,
+      data.deck,
+      data.ticket,
+      Date.now(),
+    );
+    if (!topic) return { error: "QR หมดอายุหรือไม่ถูกต้อง กรุณาสแกน QR ใหม่" } as const;
+    const { checkRoomPin } = await import("./room-pin-check.server");
+    const result = await checkRoomPin(
+      room,
+      (expected) => sameSecret(data.pin, expected),
+      Date.now(),
+    );
+    if (result !== "approved")
+      return { error: result === "locked" ? GUEST_ERRORS.locked : GUEST_ERRORS.wrongPin } as const;
+    return { topic };
   });

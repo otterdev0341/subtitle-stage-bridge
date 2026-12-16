@@ -10,8 +10,7 @@ export type CameraStatus = {
   nickname: string;
   phase: "buffering" | "preview" | "sending";
   interrupted: boolean;
-  canvas: HTMLCanvasElement;
-};
+} & ({ canvas: HTMLCanvasElement; video?: never } | { video: MediaStream; canvas?: never });
 
 const delays = [0, 1, 3, 5] as const;
 type Delay = (typeof delays)[number];

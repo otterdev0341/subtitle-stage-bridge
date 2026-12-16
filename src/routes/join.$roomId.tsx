@@ -6,6 +6,7 @@ import { KeyRound, LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { OutputRoom } from "@/components/stage/OutputRoom";
+import { MobileCamera } from "@/components/station/MobileCamera";
 import { RemoteStation } from "@/components/station/RemoteStation";
 import { MicStation } from "@/components/station/MicStation";
 import { RoomStatus } from "@/components/RoomStatus";
@@ -25,8 +26,9 @@ import {
 
 export const Route = createFileRoute("/join/$roomId")({
   ssr: false,
-  validateSearch: (search: Record<string, unknown>): { view: RoomLinkView } => ({
+  validateSearch: (search: Record<string, unknown>): { view: RoomLinkView; camera?: string } => ({
     view: parseRoomView(search),
+    ...(typeof search["camera"] === "string" ? { camera: search["camera"] } : {}),
   }),
   head: () => ({
     meta: [
@@ -48,7 +50,15 @@ export const Route = createFileRoute("/join/$roomId")({
  */
 function JoinRoom() {
   const { roomId } = Route.useParams();
-  const { view } = Route.useSearch();
+  const { view, camera } = Route.useSearch();
+  if (camera && isSourceId(view))
+    return (
+      <MobileCamera key={roomId + view + camera} roomId={roomId} deck={view} ticket={camera} />
+    );
+  return <RegularJoin key={roomId + view} roomId={roomId} view={view} />;
+}
+
+function RegularJoin({ roomId, view }: { roomId: string; view: RoomLinkView }) {
   const navigate = useNavigate();
   const [checked, setChecked] = useState(false);
   const [grant, setGrant] = useState(() => readGuestGrant(roomId));

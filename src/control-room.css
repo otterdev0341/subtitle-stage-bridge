@@ -4746,3 +4746,39 @@ body:has(.present-mode) {
     animation: none;
   }
 }
+
+.mobile-camera.room-unavailable {
+  min-height: 100svh;
+  padding: 20px 16px;
+  background: var(--background);
+}
+.mobile-camera .control-card, .mobile-camera form {
+  display: grid;
+  gap: 16px;
+  justify-items: stretch;
+  width: 100%;
+}
+.mobile-camera .control-card {
+  max-width: 440px;
+  padding: clamp(18px, 5vw, 30px);
+}
+.mobile-camera .camera-nickname { width: 100%; }
+.mobile-camera .mobile-camera-brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 19px;
+  font-weight: 800;
+}
+.mobile-camera h1 { font-size: 24px; }
+.mobile-camera input, .mobile-camera button { min-height: 48px; font-size: 16px; }
+.mobile-camera p { font-size: 14px; }
+.mobile-camera [role="alert"] { color: #9c3017; }
+.mobile-camera video, .live-stream-panel .camera-receiver video {
+  width: min(100%, 720px);
+  max-height: 50svh;
+  border-radius: 14px;
+  background: #102e25;
+  object-fit: contain;
+}

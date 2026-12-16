@@ -79,7 +79,11 @@ export function CameraTray({
                   {stream ? (
                     <CroppedVideo stream={stream} />
                   ) : local?.phase === "preview" ? (
-                    <Preview source={local.canvas} />
+                    local.video ? (
+                      <CroppedVideo stream={local.video} />
+                    ) : (
+                      <Preview source={local.canvas} />
+                    )
                   ) : null}
                   <span
                     className={`control-dock-hover-go${active ? " is-live" : ready ? "" : " is-off"}`}
